@@ -7,6 +7,7 @@ import { runQuality, runScanner, diagnosticRecord } from "./runner.mjs";
 import { coverageFor, scanContext } from "./report.mjs";
 import { collectTestSourceInventory } from "./reports/test-size.mjs";
 import { summarizeTestDebt } from "./reports/test-debt.mjs";
+import { sizeRefactorGuidance } from "./file-size-guidance.mjs";
 import { toolManifest } from "./tool-manifest.mjs";
 import { supportsNodeVersion } from "./runtime.mjs";
 const toolRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -18,6 +19,7 @@ export function parseArgs(argv) {
       "check",
       "report-test-debt",
       "report-test-size",
+      "report-test-refactors",
       "explain-config",
     ].includes(command)
   )
@@ -34,6 +36,7 @@ export function parseArgs(argv) {
     }
     if (
       flag !== "--repo" &&
+      !(flag === "--path" && command === "report-test-refactors") &&
       !(flag === "--base" && ["check", "explain-config"].includes(command))
     )
       throw new SetupError("Unsupported option");
@@ -53,6 +56,8 @@ function renderScanners(report) {
     lines.push(
       `${scan.name}: ${scan.state}${scan.error ? ` (${scan.error})` : ""}`,
     );
+    const guidance = sizeRefactorGuidance(scan);
+    if (guidance) lines.push(guidance);
     lines.push(
       ...(scan.report?.findings ?? [])
         .slice(0, 30)
@@ -146,40 +151,53 @@ function inspectTool(argv) {
   }
   return false;
 }
+async function runCommand(options) {
+  if (options.command === "report-test-refactors") {
+    const { reportTestRefactors, renderTestRefactors } =
+      await import("./reports/test-refactors.mjs");
+    const report = reportTestRefactors(resolve(options.repo), options.path);
+    console.log(
+      options.json
+        ? JSON.stringify(report, null, 2)
+        : renderTestRefactors(report),
+    );
+    return 0;
+  }
+  const comparison = resolveComparison({
+    repo: resolve(options.repo),
+    base: options.command.startsWith("report-") ? "HEAD" : options.base,
+  });
+  const context = {
+    comparison,
+    selection: loadPolicySelection(comparison),
+    toolRoot,
+  };
+  let report, code;
+  if (options.command === "check") {
+    report = await runQuality(context);
+    code = report.strictExitCode;
+  } else if (options.command === "explain-config") {
+    report = { policy: context.selection, coverage: coverageFor(context) };
+    code = 0;
+  } else {
+    const view = diagnostic(options.command, context);
+    report = {
+      command: options.command,
+      policy: context.selection,
+      report: view,
+    };
+    code = view.state === "error" ? 2 : 0;
+  }
+  console.log(options.json ? JSON.stringify(report, null, 2) : render(report));
+  return code;
+}
 export async function main(argv = process.argv.slice(2)) {
   const json = argv.includes("--json");
   try {
     if (!supportsNodeVersion(process.versions.node))
       throw new SetupError("Unsupported tool runtime; use Node >=24.22.1 <25");
     if (inspectTool(argv)) return 0;
-    const options = parseArgs(argv);
-    const comparison = resolveComparison({
-      repo: resolve(options.repo),
-      base: options.command.startsWith("report-") ? "HEAD" : options.base,
-    });
-    const context = {
-      comparison,
-      selection: loadPolicySelection(comparison),
-      toolRoot,
-    };
-    let report, code;
-    if (options.command === "check") {
-      report = await runQuality(context);
-      code = report.strictExitCode;
-    } else if (options.command === "explain-config") {
-      report = { policy: context.selection, coverage: coverageFor(context) };
-      code = 0;
-    } else {
-      const view = diagnostic(options.command, context);
-      report = {
-        command: options.command,
-        policy: context.selection,
-        report: view,
-      };
-      code = view.state === "error" ? 2 : 0;
-    }
-    console.log(json ? JSON.stringify(report, null, 2) : render(report));
-    return code;
+    return await runCommand(parseArgs(argv));
   } catch (error) {
     const message =
       error instanceof SetupError || error instanceof ConfigurationError

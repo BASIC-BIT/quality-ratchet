@@ -1,0 +1,102 @@
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { commit, toolRoot, withRepo, write } from "./helpers/repo.mjs";
+
+const cli = (repo, args = []) =>
+  spawnSync(
+    process.execPath,
+    [
+      join(toolRoot, "bin/quality-ratchet.mjs"),
+      "report-test-refactors",
+      "--repo",
+      repo,
+      "--json",
+      ...args,
+    ],
+    { encoding: "utf8" },
+  );
+
+function scenario(name, value, operator = "+") {
+  return `it("${name}", () => {
+  const input = ${value};
+  const increment = 1;
+  const result = input ${operator} increment;
+
+  expect(result).toBe(3);
+});`;
+}
+
+function fixture(method, secret) {
+  return `${method}("users", {
+  id: 1,
+  name: "${secret}",
+  active: true,
+  role: "member",
+});`;
+}
+
+test("groups test variants by suite and fixtures by usage, with range-only output", async () =>
+  withRepo((repo) => {
+    const path = "test/alpha.test.ts";
+    const source = [
+      scenario("private-first", 2),
+      scenario("private-second", 3),
+      scenario("operator", 4, "-"),
+    ].join("\n");
+    write(
+      repo,
+      path,
+      source +
+        '\ndescribe("other", () => {\n' +
+        scenario("elsewhere", 5) +
+        "\n});\n" +
+        fixture("insert", "private-secret"),
+    );
+    write(repo, "test/beta.test.ts", fixture("insert", "private-other"));
+    write(repo, "test/gamma.test.ts", fixture("replace", "private-other"));
+    write(
+      repo,
+      "test/generated/out.test.ts",
+      fixture("insert", "private-other"),
+    );
+    const sha = commit(repo);
+    write(repo, path, "not the committed source");
+    const result = cli(repo, ["--path", path]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stdout, /private-|operator|elsewhere/u);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.commit, sha);
+    assert.equal(report.files, 3);
+    assert.deepEqual(report.tests, [
+      {
+        reason: "same-test-body-shape",
+        files: 1,
+        occurrences: [
+          { path, start: 1, end: 7 },
+          { path, start: 8, end: 14 },
+        ],
+      },
+    ]);
+    assert.equal(report.fixtures.length, 1);
+    assert.equal(report.fixtures[0].reason, "same-fixture-shape");
+    assert.deepEqual(
+      report.fixtures[0].occurrences.map((entry) => entry.path),
+      [path, "test/beta.test.ts"],
+    );
+    const unrelated = cli(repo, ["--path", "test/gamma.test.ts"]);
+    assert.equal(unrelated.status, 0, unrelated.stdout);
+    assert.deepEqual(JSON.parse(unrelated.stdout).fixtures, []);
+    assert.equal(cli(repo, ["--path", "../alpha.test.ts"]).status, 2);
+  }));
+
+test("syntax errors exit two without returning source text", async () =>
+  withRepo((repo) => {
+    write(repo, "test/invalid.test.ts", "const privateValue = ???;");
+    commit(repo);
+    const result = cli(repo);
+    assert.equal(result.status, 2);
+    assert.match(JSON.parse(result.stdout).error, /Cannot parse test source/u);
+    assert.doesNotMatch(result.stdout, /privateValue/u);
+  }));

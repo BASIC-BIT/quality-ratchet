@@ -66,3 +66,18 @@ Enabled report failures, missing or contradictory scanner output, signals, timeo
 Test-size inventory uses JS/TS test/support files within global and file-size scopes, even when the file-size gate is off. Test-debt inventory uses duplication scope and reuses its current scan. These denominators can differ. Tests, stories, E2E support and fixture modules count when eligible. An unchanged oversized test may warn while the strict delta passes; a newly enlarged offender still fails.
 
 Test-debt reports pair categories and up to 15 hotspots ordered by participating lines, occurrences and path. Clone ranges can overlap, so participating lines are not an estimate of removable lines. A successful absolute report does not establish a clean strict comparison.
+
+## Test refactor candidates
+
+Run the on-demand report from a tool revision that includes this command:
+
+```sh
+node /path/to/quality-ratchet/bin/quality-ratchet.mjs report-test-refactors --repo /path/to/app
+node /path/to/quality-ratchet/bin/quality-ratchet.mjs report-test-refactors --repo /path/to/app --path test/example.test.ts --json
+```
+
+The report reads committed `HEAD` and its quality policy. It analyzes eligible JS/TS test and support paths in duplication scope. `--path` takes a repository-relative path with forward slashes. It filters reported groups while checking fixture partners across the full eligible corpus. JSON includes the analyzed commit, counts and file ranges. Test titles, fixture values and source snippets stay out of the report.
+
+The first pass compares direct `it` and `test` bodies within a suite and groups object literals passed at matching call sites or assigned to matching variable names across files. It normalizes values by literal type and preserves keys, names and operators. It reports identical and same-shape fixture groups, and same-shape tests with differing literals. It omits short blocks, existing tables and cases with added or rearranged statements. A result calls for inspecting the behavior and deciding whether a table or fixture helper fits.
+
+This report is informational and runs only when requested. It exits 0 with results and 2 for an operational failure. For a blocking finding from the default 1,000-line check, use the [quality-refactor skill](../.agents/skills/quality-refactor/SKILL.md) to target fewer than 800 physical lines. For consumers, link the skill from your own quality guidance at the reviewed tool revision so agents can find it.

@@ -1,4 +1,5 @@
 import { policyDiverged } from "./divergence.mjs";
+import { sizeRefactorGuidance } from "../file-size-guidance.mjs";
 function escapeHtml(value) {
   return String(value).replace(
     /[&<>"]/gu,
@@ -65,6 +66,8 @@ function reportLines(report) {
       lines.push(
         scan.name + ": " + scan.state + "; measured exit: " + scan.exitCode,
       );
+      const guidance = sizeRefactorGuidance(scan);
+      if (guidance) lines.push(guidance);
       for (const f of (scan.report?.findings ?? []).slice(0, 100))
         lines.push(JSON.stringify(f));
       if (scan.report?.findings.length > 100)
