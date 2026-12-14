@@ -1,20 +1,27 @@
 ---
 name: quality-refactor
-description: Refactor a file flagged by quality-ratchet for size or substantial test duplication. Use for a behavior-preserving split, named table-driven tests, or shared fixture setup.
+description: Refactor oversized JS or TS files, high cyclomatic or cognitive complexity, repeated fixture setup, or tests that vary only by data. Use for quality-ratchet findings and report-refactors reviews.
 ---
 
 # Refactor a quality finding
 
-For a blocking 1,000-line finding, bring the affected file below 800 physical lines. Look at the whole file for a split by behavior or responsibility. Count any new helpers and destination files so the review shows where the code went.
+Start with the failing check or the [committed inventory](../../../docs/local-use.md#refactor-inventory). Read the whole function or suite and the surrounding callers. Identify the responsibility, the behavior others depend on and a focused test that can show a regression.
 
-For a test duplication finding, inspect the cases and their owning suite before choosing a change:
+## Choose the work
 
-- Use separately named table rows when cases exercise the same action and assertions. Keep the inputs and expected results that explain each scenario visible.
-- Extract shared setup when actions or assertions differ. Reuse the nearest domain fixture and create fresh state for each case.
-- Keep independent fixtures when they represent different contracts. Check table names, calls, hooks and assertion intent even when the report finds matching shapes.
+- **File size.** For a 1,000-line finding, bring the original and each new module below 800 physical lines. Split by responsibility. Count all destinations, including fixtures and helpers. Keep other consumer limits intact.
+- **Complexity.** Bring both scores within the effective limits for every affected function. Start with decisions that change outcomes, side effects or error handling. A small file can hide a large decision tree. Separate policy from execution where that makes the order easier to see.
+- **Repeated setup.** Check the operation, field meanings, hook order and fixture lifetime. Reuse the nearest domain fixture and create fresh state per case. Keep differences relevant to the behavior visible. Test actions, sequential state transitions and expected results can look like fixture data.
+- **Repeated scenarios.** When actions and assertions match, use separately named rows with explicit inputs and expected outcomes. Keep distinct contracts independent and preserve names, failure isolation and assertion intent.
 
-Hand a substantial finding to one dedicated refactor subagent when available and authorized. Give it the current patch or revision in an isolated checkout, the findings and affected paths, the behavior and tests to preserve, and a narrow edit scope. Keep parent edits out of that scope until it returns. For a small local fixture reuse or when delegation is unavailable, do the same review in a focused pass.
+## Delegate substantial work
 
-Have the worker return the patch, original-to-new case mapping, before and after line counts, and focused verification. Check that each original scenario still runs independently with its assertions and setup order. Integrate the patch and run the consumer's focused tests and appropriate quality check. Use the owning repository's policy for any exception.
+Use one dedicated refactor agent per independent responsibility when available and authorized. The report marks oversized files, over-limit functions scoring above 50 on either measure, and groups with three or more occurrences as `dedicated`. Treat those markers as prompts for review. A two-case table or small helper can stay local. If delegation is unavailable, perform the same focused pass.
 
-To find candidates on a committed revision, see [local use](../../../docs/local-use.md#test-refactor-candidates).
+Give the worker an isolated revision or the current patch, exact ownership, the findings and limits, public entry points, order-sensitive invariants and focused verification commands. Keep parent edits outside the assignment. Run parallel work on disjoint paths. Integrate shared helpers with a single owner.
+
+## Verify the result
+
+Require the patch, original-to-new case mapping, before and after measurements for every destination and focused test results. Review the actual diff for behavior drift, stale string references, lost assertions, shared mutable state, copied blocks and complexity moved into new helpers. Avoid line packing, arbitrary numbered files and threshold exceptions.
+
+Run focused tests and the consumer's normal quality check against the intended base. Rerun the inventory on the committed revision to catch inherited debt the growth check allows. Keep structural matches advisory. Document why any intentionally separate cases should stay that way.

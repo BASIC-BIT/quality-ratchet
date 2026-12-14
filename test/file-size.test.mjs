@@ -8,7 +8,7 @@ import {
   physicalLines,
   classify,
 } from "../src/scanners/file-size.mjs";
-import { sizeRefactorGuidance } from "../src/file-size-guidance.mjs";
+import { refactorGuidance } from "../src/refactor-guidance.mjs";
 import { encodeScanContext } from "../src/contracts.mjs";
 import {
   withRepo,
@@ -44,7 +44,7 @@ test("size classification preserves exclusive cap and non-growing debt", () => {
 });
 test("the refactor target is guidance for blocking standard-cap findings", () => {
   const guidance = (mode, maxLines) =>
-    sizeRefactorGuidance({
+    refactorGuidance({
       name: "file-size",
       report: { findings: [{ mode, thresholds: { maxLines } }] },
     });

@@ -1,3 +1,4 @@
+import { isJsTsPath } from "../source-paths.mjs";
 import { createHash } from "node:crypto";
 import {
   DEFAULTS,
@@ -93,10 +94,7 @@ export function effectiveCheck(policy, gate, path) {
   };
 }
 
-/** The eight supported complexity/file-size source extensions, without scope or mode. */
-export function isJsTsPath(path) {
-  return /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(repositoryPath(path));
-}
+export { isJsTsPath };
 
 // Discovery must reject symlinks and verify actual enabled coverage before scanning.
 export function matchesScope(

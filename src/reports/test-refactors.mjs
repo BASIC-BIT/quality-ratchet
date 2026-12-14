@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto";
 import ts from "typescript";
-import { matchesScope } from "../config/resolve.mjs";
-import { loadPolicySelection } from "../git/comparison.mjs";
-import { git, resolveCommit, SetupError } from "../git/commands.mjs";
-import { assertRepository, sourcePath, treeEntries } from "../git/paths.mjs";
-import { comparePaths, isTestSourcePath } from "./scope.mjs";
+import { SetupError } from "../git/commands.mjs";
+import { comparePaths } from "./scope.mjs";
+import { reviewSources } from "./review-sources.mjs";
 
 const directTest = /^(?:it|test)(?:\.(?:concurrent|sequential))?$/u;
 const booleanKinds = [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword];
@@ -120,7 +118,7 @@ function sourceCandidates(path, text) {
   return candidates;
 }
 
-function groupsFor(buckets, kind, path) {
+function groupsFor(buckets, kind, path, includeLocal) {
   return [...buckets.values()]
     .filter(
       (group) => !path || group.some((item) => item.location.path === path),
@@ -128,7 +126,13 @@ function groupsFor(buckets, kind, path) {
     .flatMap((group) => {
       const exactShapes = new Set(group.map((item) => item.exact)).size;
       const files = new Set(group.map((item) => item.location.path)).size;
-      if (kind === "test" ? exactShapes < 2 : files < 2) return [];
+      const substantial = group.length >= 3;
+      if (
+        kind === "test"
+          ? exactShapes < 2
+          : files < 2 && !(includeLocal && substantial)
+      )
+        return [];
       const occurrences = group.map((item) => item.location);
       return [
         {
@@ -139,6 +143,7 @@ function groupsFor(buckets, kind, path) {
                 ? "identical-fixture"
                 : "same-fixture-shape",
           files,
+          ...(includeLocal && { dedicated: substantial }),
           occurrences,
         },
       ];
@@ -151,47 +156,36 @@ function groupsFor(buckets, kind, path) {
     );
 }
 
-/** Committed blobs only. No consumer configuration code or compiler program is loaded. */
-export function reportTestRefactors(directory, focus) {
-  const repo = assertRepository(directory);
-  const commit = resolveCommit(repo, "HEAD");
-  const { active } = loadPolicySelection({
-    repo,
-    baselineSha: commit,
-    currentTree: commit,
-  });
-  const entries = treeEntries(repo, commit)
-    .filter(
-      ({ mode, type, path }) =>
-        type === "blob" &&
-        mode !== "120000" &&
-        isTestSourcePath(path) &&
-        matchesScope(active, "duplication", path),
-    )
-    .sort((a, b) => comparePaths(a.path, b.path));
-  const path = focus === undefined ? null : sourcePath(focus);
-  if (path && !entries.some((entry) => entry.path === path))
-    throw new SetupError(
-      "Focus path is not eligible committed JS/TS test source",
-    );
-
+export function testGroups(includeLocal = false) {
   const buckets = { test: new Map(), fixture: new Map() };
-  for (const entry of entries) {
-    const text = git(repo, ["cat-file", "blob", entry.hash]);
-    for (const item of sourceCandidates(entry.path, text)) {
-      const groups = buckets[item.kind];
-      if (!groups.has(item.key)) groups.set(item.key, []);
-      groups.get(item.key).push(item);
-    }
-  }
+  return {
+    add(path, text) {
+      for (const item of sourceCandidates(path, text)) {
+        const groups = buckets[item.kind];
+        if (!groups.has(item.key)) groups.set(item.key, []);
+        groups.get(item.key).push(item);
+      }
+    },
+    finish(focus) {
+      return {
+        tests: groupsFor(buckets.test, "test", focus, includeLocal),
+        fixtures: groupsFor(buckets.fixture, "fixture", focus, includeLocal),
+      };
+    },
+  };
+}
+
+export function reportTestRefactors(directory, focus) {
+  const review = reviewSources(directory, focus, true);
+  const groups = testGroups();
+  for (const { path, text } of review.sources) groups.add(path, text);
   return {
     schemaVersion: 1,
     command: "report-test-refactors",
-    commit,
-    focus: path,
-    files: entries.length,
-    tests: groupsFor(buckets.test, "test", path),
-    fixtures: groupsFor(buckets.fixture, "fixture", path),
+    commit: review.commit,
+    focus: review.focus,
+    files: review.files,
+    ...groups.finish(review.focus),
   };
 }
 

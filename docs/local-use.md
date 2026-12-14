@@ -67,6 +67,21 @@ Test-size inventory uses JS/TS test/support files within global and file-size sc
 
 Test-debt reports pair categories and up to 15 hotspots ordered by participating lines, occurrences and path. Clone ranges can overlap, so participating lines are not an estimate of removable lines. A successful absolute report does not establish a clean strict comparison.
 
+## Refactor inventory
+
+Run this command from a reviewed tool checkout that includes `report-refactors`. It reads committed HEAD, including its policy, and skips generated files and disabled checks. It ignores working changes and does not load the consumer's executable configuration.
+
+```sh
+node bin/quality-ratchet.mjs report-refactors --repo /path/to/app
+node bin/quality-ratchet.mjs report-refactors --repo /path/to/app --path src/checkout.ts --json
+```
+
+The inventory includes existing debt even when a pull request has no blocking regression. It reports sizes at or above each effective cap, functions over either complexity limit, and structural test candidates. A path limits size and complexity to that file. A test focus still reads eligible test partners throughout the repo and returns groups touching the path. `files` counts the source files read. Text output shows up to 12 rows per category and five ranges per group. JSON includes every range and omits source, function names and literal values.
+
+Use the [quality-refactor skill](../.agents/skills/quality-refactor/SKILL.md) for findings marked `dedicated`. That includes oversized files, over-limit functions above 50 on either measure, and groups with three or more occurrences. The standard 1,000-line cap carries a `targetBelow` of 800. For custom caps use the consumer's guidance. A three-occurrence fixture group can be local to one file. Cross-file pairs remain visible for review.
+
+These are review recommendations. The command exits 0 with a complete inventory and 2 on failure. The strict Git comparison and its exception policy remain unchanged. The hosted summary and local check point to the skill on relevant regressions without running a second repository scan.
+
 ## Test refactor candidates
 
 Run the on-demand report from a tool revision that includes this command:

@@ -8,6 +8,8 @@ The [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/latest)
 
 The [workflow example](examples/code-quality.yml) currently pins the [1.1.1 source candidate](docs/releases.md#111-candidate) for qualification. The [local setup](docs/local-use.md#installation-and-diagnostic-details) retains published v1.1.0. Qualify and publish the candidate, then verify its tag before consumer activation. Follow [adoption](docs/adoption.md) before changing consumer pins.
 
+Use the [refactor inventory](docs/local-use.md#refactor-inventory) to find oversized files, complex functions and repeated test structures on a committed revision. The [quality-refactor skill](.agents/skills/quality-refactor/SKILL.md) guides a focused refactor and its verification.
+
 ## Start locally
 
 Use Node 24.22.1 or a newer Node 24 release. Version 1.1.1 also requires Git 2.11 or newer for `git diff --output`. In a separate tool checkout:

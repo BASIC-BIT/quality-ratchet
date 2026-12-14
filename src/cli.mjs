@@ -7,7 +7,7 @@ import { runQuality, runScanner, diagnosticRecord } from "./runner.mjs";
 import { coverageFor, scanContext } from "./report.mjs";
 import { collectTestSourceInventory } from "./reports/test-size.mjs";
 import { summarizeTestDebt } from "./reports/test-debt.mjs";
-import { sizeRefactorGuidance } from "./file-size-guidance.mjs";
+import { refactorGuidance } from "./refactor-guidance.mjs";
 import { toolManifest } from "./tool-manifest.mjs";
 import { supportsNodeVersion } from "./runtime.mjs";
 const toolRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -20,6 +20,7 @@ export function parseArgs(argv) {
       "report-test-debt",
       "report-test-size",
       "report-test-refactors",
+      "report-refactors",
       "explain-config",
     ].includes(command)
   )
@@ -36,7 +37,10 @@ export function parseArgs(argv) {
     }
     if (
       flag !== "--repo" &&
-      !(flag === "--path" && command === "report-test-refactors") &&
+      !(
+        flag === "--path" &&
+        ["report-test-refactors", "report-refactors"].includes(command)
+      ) &&
       !(flag === "--base" && ["check", "explain-config"].includes(command))
     )
       throw new SetupError("Unsupported option");
@@ -56,7 +60,7 @@ function renderScanners(report) {
     lines.push(
       `${scan.name}: ${scan.state}${scan.error ? ` (${scan.error})` : ""}`,
     );
-    const guidance = sizeRefactorGuidance(scan);
+    const guidance = refactorGuidance(scan);
     if (guidance) lines.push(guidance);
     lines.push(
       ...(scan.report?.findings ?? [])
@@ -152,6 +156,15 @@ function inspectTool(argv) {
   return false;
 }
 async function runCommand(options) {
+  if (options.command === "report-refactors") {
+    const { reportRefactors, renderRefactors } =
+      await import("./reports/refactors.mjs");
+    const report = await reportRefactors(resolve(options.repo), options.path);
+    console.log(
+      options.json ? JSON.stringify(report, null, 2) : renderRefactors(report),
+    );
+    return 0;
+  }
   if (options.command === "report-test-refactors") {
     const { reportTestRefactors, renderTestRefactors } =
       await import("./reports/test-refactors.mjs");
