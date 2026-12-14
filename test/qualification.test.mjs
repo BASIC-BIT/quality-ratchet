@@ -38,7 +38,26 @@ test("release qualification is read-only, covers platforms and keeps action PR-o
   const ci = read(".github/workflows/ci.yml");
   const release = read(".github/workflows/release-check.yml");
 
-  assert.match(ci, /os: \[ubuntu-latest, windows-latest\]/);
+  assert.match(
+    ci,
+    /uses: BITRATE-Labs\/ci-select\/\.github\/workflows\/select-ci\.yml@v1/,
+  );
+  assert.match(
+    ci,
+    /github\.event_name == 'pull_request' && github\.run_attempt == 1/,
+  );
+  assert.match(ci, /!inputs\.candidate/);
+  assert.match(
+    ci,
+    /checks:\s+needs: select-ci\s+if: \$\{\{ !cancelled\(\) \}\}/,
+  );
+  assert.ok(ci.includes("needs.select-ci.result == 'success' &&"));
+  assert.ok(
+    ci.includes("contains(needs.select-ci.outputs.skip-list, ',windows,')"),
+  );
+  assert.ok(
+    ci.includes(`'["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]'`),
+  );
   assert.match(ci, /node: \["24.22.1", "24"\]/);
   assert.match(
     ci,
