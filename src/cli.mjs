@@ -11,6 +11,22 @@ import { refactorGuidance } from "./refactor-guidance.mjs";
 import { toolManifest } from "./tool-manifest.mjs";
 import { supportsNodeVersion } from "./runtime.mjs";
 const toolRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+function valueOption(command, flag) {
+  if (flag === "--repo") return true;
+  if (flag === "--path")
+    return ["report-test-refactors", "report-refactors"].includes(command);
+  return flag === "--base" && ["check", "explain-config"].includes(command);
+}
+function readValue(args, inlinePath) {
+  const value = inlinePath ?? args.shift();
+  if (
+    !value ||
+    (inlinePath === undefined && value.startsWith("-")) ||
+    value.includes("\0")
+  )
+    throw new SetupError("Option requires a value");
+  return value;
+}
 export function parseArgs(argv) {
   const args = [...argv],
     command = args[0] && !args[0].startsWith("-") ? args.shift() : "check";
@@ -27,27 +43,20 @@ export function parseArgs(argv) {
     throw new SetupError("Unsupported command");
   const options = { command, repo: process.cwd(), json: false };
   const seen = new Set();
-  for (let index = 0; index < args.length; index++) {
-    const flag = args[index];
+  while (args.length) {
+    const arg = args.shift();
+    const inlinePath = arg.startsWith("--path=")
+      ? arg.slice("--path=".length)
+      : undefined;
+    const flag = inlinePath === undefined ? arg : "--path";
     if (seen.has(flag)) throw new SetupError("Duplicate option");
     seen.add(flag);
     if (flag === "--json") {
       options.json = true;
       continue;
     }
-    if (
-      flag !== "--repo" &&
-      !(
-        flag === "--path" &&
-        ["report-test-refactors", "report-refactors"].includes(command)
-      ) &&
-      !(flag === "--base" && ["check", "explain-config"].includes(command))
-    )
-      throw new SetupError("Unsupported option");
-    const value = args[++index];
-    if (!value || value.startsWith("-") || value.includes("\0"))
-      throw new SetupError("Option requires a value");
-    options[flag.slice(2)] = value;
+    if (!valueOption(command, flag)) throw new SetupError("Unsupported option");
+    options[flag.slice(2)] = readValue(args, inlinePath);
   }
   return options;
 }

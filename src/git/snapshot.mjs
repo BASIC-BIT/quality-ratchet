@@ -35,13 +35,23 @@ function selected(policy, path, repo, tree = null) {
     )
   );
 }
+function copySource(destination, path, bytes) {
+  const target = join(destination, path);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, bytes);
+}
+function copyCommittedSources(repo, tree, destination, paths) {
+  const entries = new Map(
+    treeEntries(repo, tree).map((entry) => [entry.path, entry.hash]),
+  );
+  const blobs = readGitBlobs(
+    repo,
+    paths.map((path) => entries.get(path)),
+  );
+  for (const path of paths) copySource(destination, path, blobs.next().value);
+}
 function copyTree(comparison, tree, destination, policy) {
   const candidates = enumerateSources(comparison, tree);
-  const entries = tree
-    ? new Map(
-        treeEntries(comparison.repo, tree).map((entry) => [entry.path, entry]),
-      )
-    : null;
   const renamedDestinations = new Map(
     [...comparison.renames].map(([next, old]) => [old, next]),
   );
@@ -58,21 +68,12 @@ function copyTree(comparison, tree, destination, policy) {
       selected(policy, renamedDestination, comparison.repo, comparison.treeSha);
     if (!selected(policy, path, comparison.repo, tree) && !renamedBaseline)
       continue;
+    // Only immutable Git objects can be deferred. Read live paths as we inspect them.
+    if (!tree)
+      copySource(destination, path, readFileSync(join(comparison.repo, path)));
     paths.push(path);
   }
-  const blobs = tree
-    ? readGitBlobs(
-        comparison.repo,
-        paths.map((path) => entries.get(path).hash),
-      )
-    : null;
-  for (const path of paths) {
-    const bytes = tree
-      ? blobs.next().value
-      : readFileSync(join(comparison.repo, path));
-    mkdirSync(dirname(join(destination, path)), { recursive: true });
-    writeFileSync(join(destination, path), bytes);
-  }
+  if (tree) copyCommittedSources(comparison.repo, tree, destination, paths);
   return { paths, excluded: candidates.excluded };
 }
 /** Exact source bytes only. No consumer executable configuration or Git metadata is copied. */

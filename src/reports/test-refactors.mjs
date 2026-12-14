@@ -21,6 +21,8 @@ function fingerprint(node, source, normalize) {
     const type = normalize && literalType(child);
     const isKey =
       child.parent?.name === child ||
+      (ts.isElementAccessExpression(child.parent ?? child) &&
+        child.parent?.argumentExpression === child) ||
       ts.isComputedPropertyName(child.parent ?? child) ||
       ts.isLiteralTypeNode(child.parent ?? child);
     if (type && !isKey) {

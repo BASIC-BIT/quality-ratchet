@@ -100,3 +100,28 @@ test("syntax errors exit two without returning source text", async () =>
     assert.match(JSON.parse(result.stdout).error, /Cannot parse test source/u);
     assert.doesNotMatch(result.stdout, /privateValue/u);
   }));
+
+test("element keys distinguish test bodies but ordinary literal values can vary", () =>
+  withRepo((repo) => {
+    const path = "test/keys.test.ts";
+    const lookup = (key, value) =>
+      scenario(key + value, value).replace(
+        "input + increment",
+        'record["' + key + '"] + input + increment',
+      );
+    write(
+      repo,
+      path,
+      [lookup("guildId", 2), lookup("userId", 2), lookup("guildId", 3)].join(
+        "\n",
+      ),
+    );
+    commit(repo);
+    const report = cli(repo);
+    assert.equal(report.status, 0, report.stdout);
+    const groups = JSON.parse(report.stdout).tests;
+    assert.deepEqual(
+      groups.map((group) => group.occurrences.map((o) => o.start)),
+      [[1, 15]],
+    );
+  }));

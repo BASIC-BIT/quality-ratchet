@@ -170,3 +170,20 @@ test("disabled gates skip parsing and do not create review work", () =>
     for (const key of ["size", "complexity", "tests", "fixtures"])
       assert.deepEqual(report[key], []);
   }));
+
+test("focus accepts a leading dash through --path= without weakening flag checks", () =>
+  withRepo((repo) => {
+    const path = "--draft.test.ts";
+    write(repo, path, branchy(15));
+    commit(repo);
+    const result = run(repo, "--path=" + path);
+    assert.equal(result.status, 0, result.error);
+    assert.equal(result.focus, path);
+    assert.equal(result.complexity[0].path, path);
+    assert.equal(
+      run(repo, "--path=" + path, "--path", "src/base.ts").status,
+      2,
+    );
+    assert.equal(run(repo, "--path=").status, 2);
+    assert.equal(run(repo, "--path", "--json").status, 2);
+  }));
