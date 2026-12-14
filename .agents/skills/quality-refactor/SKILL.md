@@ -12,7 +12,7 @@ Start with the failing check or the [committed inventory](../../../docs/local-us
 - **File size.** For a 1,000-line finding, bring the original and each new module below 800 physical lines. Split by responsibility. Count all destinations, including fixtures and helpers. Keep other consumer limits intact.
 - **Complexity.** Bring both scores within the effective limits for every affected function. Start with decisions that change outcomes, side effects or error handling. A small file can hide a large decision tree. Separate policy from execution where that makes the order easier to see.
 - **Repeated setup.** Check the operation, field meanings, hook order and fixture lifetime. Reuse the nearest domain fixture and create fresh state per case. Keep differences relevant to the behavior visible. Test actions, sequential state transitions and expected results can look like fixture data.
-- **Repeated scenarios.** When actions and assertions match, use separately named rows with explicit inputs and expected outcomes. Keep distinct contracts independent and preserve names, failure isolation and assertion intent.
+- **Repeated scenarios.** When actions and assertions match, use separately named rows with explicit inputs and expected outcomes. Keep distinct contracts independent and preserve names, failure isolation and assertion intent. Compare the test runner’s collected names before and after. If a table formatter shortens, quotes or merges labels, use a loop that registers each full name.
 
 ## Delegate substantial work
 
