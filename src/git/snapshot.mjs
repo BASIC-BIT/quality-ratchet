@@ -23,6 +23,7 @@ import {
 } from "../config/resolve.mjs";
 import { workingEolProvenance, canonicalGitEol } from "./eol.mjs";
 import { reportSourceSelected } from "../reports/scope.mjs";
+import { readGitBlobs, writeGitBlobs } from "./blobs.mjs";
 const gates = ["duplication", "complexity", "file-size"];
 function selected(policy, path, repo, tree = null) {
   return (
@@ -57,12 +58,18 @@ function copyTree(comparison, tree, destination, policy) {
       selected(policy, renamedDestination, comparison.repo, comparison.treeSha);
     if (!selected(policy, path, comparison.repo, tree) && !renamedBaseline)
       continue;
-    const bytes = tree
-      ? git(comparison.repo, ["cat-file", "blob", entries.get(path).hash], {
-          encoding: null,
-        })
-      : readFileSync(join(comparison.repo, path));
     paths.push(path);
+  }
+  const blobs = tree
+    ? readGitBlobs(
+        comparison.repo,
+        paths.map((path) => entries.get(path).hash),
+      )
+    : null;
+  for (const path of paths) {
+    const bytes = tree
+      ? blobs.next().value
+      : readFileSync(join(comparison.repo, path));
     mkdirSync(dirname(join(destination, path)), { recursive: true });
     writeFileSync(join(destination, path), bytes);
   }
@@ -111,6 +118,26 @@ export function createSourceSnapshot(context) {
     throw error;
   }
 }
+function snapshotHashes(repo, directory, paths, normalizeEolPaths) {
+  const projections = mkdtempSync(join(repo, "normalized-"));
+  try {
+    const files = paths.map((path, index) => {
+      const raw = join(directory, path);
+      if (!normalizeEolPaths?.has(path)) return raw;
+      const bytes = readFileSync(raw);
+      const normalized = canonicalGitEol(bytes);
+      if (normalized.length === bytes.length) return raw;
+      // Only the disposable comparison repository holds these projected copies.
+      const projected = join(projections, String(index));
+      writeFileSync(projected, normalized);
+      return projected;
+    });
+    return writeGitBlobs(repo, files);
+  } finally {
+    rmSync(projections, { recursive: true, force: true });
+  }
+}
+
 /** Comparison blobs/index writes stay isolated. Local projections use captured
  * Git EOL provenance; source snapshots and the consumer index keep raw bytes. */
 export function writeSnapshotTree(
@@ -120,14 +147,9 @@ export function writeSnapshotTree(
   normalizeEolPaths = null,
 ) {
   git(repo, ["read-tree", "--empty"]);
+  const hashes = snapshotHashes(repo, directory, paths, normalizeEolPaths);
   const records = paths
-    .map((path) => {
-      const bytes = readFileSync(join(directory, path));
-      const hash = git(repo, ["hash-object", "--no-filters", "-w", "--stdin"], {
-        input: normalizeEolPaths?.has(path) ? canonicalGitEol(bytes) : bytes,
-      }).trim();
-      return `100644 ${hash}\t${path}\0`;
-    })
+    .map((path, index) => `100644 ${hashes[index]}\t${path}\0`)
     .join("");
   git(repo, ["update-index", "-z", "--index-info"], { input: records });
   return git(repo, ["write-tree"]).trim();
