@@ -2,14 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { git, withRepo, write } from "./helpers/repo.mjs";
 import { writeSnapshotTree } from "../src/git/snapshot.mjs";
 
 function measuredTree(t, repo, source, paths, normalize) {
-  const command = t.mock.method(childProcess, "execFileSync");
+  const exec = childProcess.execFileSync;
+  let previous = [],
+    retained = false;
+  const command = t.mock.method(
+    childProcess,
+    "execFileSync",
+    (program, args, options) => {
+      if (program === "git" && args.includes("hash-object")) {
+        retained ||= previous.some((file) => existsSync(file));
+        previous = args.filter((file) => file.startsWith(join(repo, "eol-")));
+      }
+      return exec(program, args, options);
+    },
+  );
   syncBuiltinESMExports();
   try {
     const tree = writeSnapshotTree(repo, source, paths, normalize);
@@ -21,6 +34,7 @@ function measuredTree(t, repo, source, paths, normalize) {
       hashes.length < paths.length / 2,
       `${hashes.length} Git hash processes`,
     );
+    assert.equal(retained, false, "a later batch retained normalized copies");
     return tree;
   } finally {
     command.mock.restore();
@@ -38,6 +52,7 @@ test("snapshot writes batch Git work and preserve path, byte and EOL identities"
     paths.push("-leading-dash.ts", "space ☃.ts", "empty.ts", "raw.bin");
     if (process.platform !== "win32") paths.push('tab\tquote"\nnewline.ts');
     const normalize = new Set(paths.filter((_, i) => i % 2 === 0));
+    paths.push("nested-directory/".repeat(16) + "long-name.ts");
     const algorithm = git(repo, "rev-parse", "--show-object-format");
     const expected = new Map();
     const originals = new Map();
@@ -88,7 +103,7 @@ test("a failed batch removes temporary normalized files and rejects invalid sour
           ["one.ts", "missing.ts"],
           new Set(["one.ts"]),
         ),
-      /Git hash-object failed/,
+      /missing\.ts/u,
     );
     assert.deepEqual(readdirSync(repo), before);
     assert.throws(

@@ -5,6 +5,7 @@ import {
   readFileSync,
   writeFileSync,
   rmSync,
+  unlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -112,15 +113,24 @@ export function createSourceSnapshot(context) {
   }
 }
 function hashBatch(repo, files) {
-  const hashes = git(repo, [
-    "hash-object",
-    "--no-filters",
-    "-w",
-    "--",
-    ...files,
-  ])
-    .trimEnd()
-    .split(/\r?\n/u);
+  let output;
+  try {
+    // Snapshot prefixes can put otherwise valid Windows paths beyond MAX_PATH.
+    output = git(repo, [
+      "-c",
+      "core.longpaths=true",
+      "hash-object",
+      "--no-filters",
+      "-w",
+      "--",
+      ...files,
+    ]);
+  } catch (cause) {
+    // Preserve the OS error and path for unreadable inputs. Probe only on failure.
+    for (const file of files) readFileSync(file);
+    throw new SetupError("Git hash-object failed", { cause });
+  }
+  const hashes = output.trimEnd().split(/\r?\n/u);
   if (
     hashes.length !== files.length ||
     hashes.some((hash) => !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(hash))
@@ -138,6 +148,16 @@ function snapshotHashes(repo, directory, paths, normalizeEolPaths) {
   const hashes = [];
   let batch = [],
     length = 0;
+  const flush = () => {
+    hashes.push(...hashBatch(repo, batch));
+    if (scratch) {
+      for (const file of batch) {
+        if (dirname(file) === scratch) unlinkSync(file);
+      }
+    }
+    batch = [];
+    length = 0;
+  };
   try {
     for (const path of paths) {
       let file = resolve(directory, sourcePath(path));
@@ -149,15 +169,11 @@ function snapshotHashes(repo, directory, paths, normalizeEolPaths) {
         }
       }
       const cost = Buffer.byteLength(file) + 3;
-      if (batch.length && length + cost > 8192) {
-        hashes.push(...hashBatch(repo, batch));
-        batch = [];
-        length = 0;
-      }
+      if (batch.length && length + cost > 8192) flush();
       batch.push(file);
       length += cost;
     }
-    if (batch.length) hashes.push(...hashBatch(repo, batch));
+    if (batch.length) flush();
     return hashes;
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
