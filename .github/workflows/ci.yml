@@ -50,6 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # ci-select v1 logs each answer and wraps skipped IDs in commas.
+        # Keep these Windows rows optional in branch rules. Required checks must always exist.
         os: >-
           ${{ fromJSON(needs.select-ci.result == 'success' &&
           contains(needs.select-ci.outputs.skip-list, ',windows,') &&

@@ -74,8 +74,14 @@ test("release qualification is read-only, covers platforms and keeps action PR-o
       flow,
       /contents: write|pull-requests: write|pull_request_target|secrets: inherit|paths-ignore:|paths:/,
     );
-    for (const use of flow.matchAll(/uses: (actions\/[^\s]+)/g))
-      assert.match(use[1], /@[a-f0-9]{40}$/);
+    for (const [, ref] of flow.matchAll(/uses: (\S+)/g)) {
+      if (ref.startsWith("./")) continue;
+      if (ref === "BITRATE-Labs/ci-select/.github/workflows/select-ci.yml@v1") {
+        assert.equal(flow, ci);
+        continue;
+      }
+      assert.match(ref, /@[a-f0-9]{40}$/);
+    }
   }
   assert.match(ci, /branches: \[main\]/);
   assert.match(ci, /if: github.event_name == 'pull_request'/);
