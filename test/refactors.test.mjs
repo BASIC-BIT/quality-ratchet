@@ -31,6 +31,10 @@ function run(repo, ...args) {
   assert.ok([0, 2].includes(out.status));
   return out;
 }
+const firstGroup = (stdout) =>
+  JSON.parse(
+    stdout.split("\n").find((line) => line.includes('"occurrences":')),
+  );
 const branchy = (count) =>
   "function check(input) {\n" +
   "  if (input) return false;\n".repeat(count) +
@@ -148,6 +152,27 @@ test("focused structural review preserves cross-file partners and reports substa
     assert.equal(partner.status, 0);
     assert.deepEqual(partner.fixtures, cross.fixtures);
     assert.doesNotMatch(JSON.stringify(cross), /private-data|users|teams/);
+  }));
+
+test("a focused preview locates a match beyond the first page without reordering copy references", () =>
+  withRepo((repo) => {
+    const path = "test/z.test.ts";
+    const earlier = "test/a.test.ts";
+    write(repo, earlier, [1, 1, 2, 3, 4, 5].map(setup).join("\n"));
+    write(repo, path, ["// setup", setup(1), setup(2)].join("\n"));
+    commit(repo);
+    for (const command of ["report-refactors", "report-test-refactors"]) {
+      const { status, stdout } = runCommand(repo, command, "--path", path);
+      assert.equal(status, 0, stdout);
+      assert.ok(stdout.includes("Focused on " + JSON.stringify(path)));
+      const sample = firstGroup(stdout);
+      assert.equal(sample.count, 8);
+      assert.equal(sample.focusCount, 2);
+      assert.deepEqual(sample.firstInFocus, { path, start: 2, end: 7 });
+      assert.ok(sample.occurrences.every((item) => item.path === earlier));
+      assert.equal(sample.occurrences[1].sameAs, 1);
+      assert.doesNotMatch(stdout, /private-data/u);
+    }
   }));
 
 test("dedicated review guidance is specific to the failing gate", async () => {
@@ -540,9 +565,7 @@ test("documented text commands show refactor groups and split results without fi
       assert.match(stdout, /test-structure.*2 of 2/u);
       assert.match(stdout, /same-fixture-shape/u);
       assert.match(stdout, /test\/b\.test\.ts/u);
-      const sample = JSON.parse(
-        stdout.split("\n").find((line) => line.includes('"occurrences":')),
-      );
+      const sample = firstGroup(stdout);
       assert.equal(sample.count, 12);
       assert.equal(sample.occurrences[1].sameAs, 1);
       assert.ok(sample.occurrences.length < sample.count);

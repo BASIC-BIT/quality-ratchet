@@ -225,19 +225,34 @@ export function reportTestRefactors(directory, focus) {
   };
 }
 
+// Keep copy references in the same order as JSON. The first matching range
+// can be beyond the preview even though the group contains the requested file.
+export function previewGroup(group, focus, limit) {
+  const { occurrences } = group;
+  const preview = {
+    ...group,
+    count: occurrences.length,
+    occurrences: occurrences.slice(0, limit),
+  };
+  if (!focus) return preview;
+  const local = occurrences.filter(({ path }) => path === focus);
+  const { start, end } = local[0];
+  return {
+    ...preview,
+    focusCount: local.length,
+    firstInFocus: { path: focus, start, end },
+  };
+}
+
 export function renderTestRefactors(report) {
   const groups = [...report.tests, ...report.fixtures];
   return [
     `Test refactor candidates at ${report.commit} (informational)`,
     ...renderCoverage(report),
     `Read ${report.files} files. Found ${report.tests.length} test groups and ${report.fixtures.length} fixture groups.`,
-    ...groups.slice(0, 20).map((group) =>
-      JSON.stringify({
-        ...group,
-        count: group.occurrences.length,
-        occurrences: group.occurrences.slice(0, 6),
-      }),
-    ),
+    ...groups
+      .slice(0, 20)
+      .map((group) => JSON.stringify(previewGroup(group, report.focus, 6))),
     "Use --json for all ranges. Review behavior before consolidating.",
   ].join("\n");
 }

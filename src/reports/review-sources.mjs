@@ -86,11 +86,12 @@ export function reviewMetadata({ commit, focus, files, scope }, unparsed) {
   };
 }
 
-export function renderCoverage({ coverage, unparsed, error }) {
+export function renderCoverage({ coverage, unparsed, error, focus }) {
   const lines = Object.entries(coverage).map(
     ([check, { measuredFiles, eligibleFiles, defaultMode }]) =>
       `${check} measured ${measuredFiles} of ${eligibleFiles} eligible files (default mode ${defaultMode}).`,
   );
+  if (focus) lines.unshift("Focused on " + JSON.stringify(focus) + ".");
   if (unparsed) {
     lines.unshift(error);
     lines.push("Unparsed checks (" + unparsed.length + ")");

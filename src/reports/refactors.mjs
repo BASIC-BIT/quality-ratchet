@@ -8,7 +8,11 @@ import {
   reviewMetadata,
   reviewSources,
 } from "./review-sources.mjs";
-import { collectTestSource, testGroups } from "./test-refactors.mjs";
+import {
+  collectTestSource,
+  previewGroup,
+  testGroups,
+} from "./test-refactors.mjs";
 import { isExtreme, sizeTarget, skillLocation } from "../refactor-guidance.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -105,13 +109,7 @@ export function renderRefactors(report) {
     for (const row of rows.slice(0, 12)) {
       lines.push(
         JSON.stringify(
-          row.occurrences
-            ? {
-                ...row,
-                count: row.occurrences.length,
-                occurrences: row.occurrences.slice(0, 5),
-              }
-            : row,
+          row.occurrences ? previewGroup(row, report.focus, 5) : row,
         ),
       );
     }
