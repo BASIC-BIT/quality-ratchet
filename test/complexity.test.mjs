@@ -563,6 +563,54 @@ for (const extension of ["py", "unknown"]) {
     }));
 }
 
+test("lint and metric errors report only the relative source label", async () => {
+  const cwd = join(process.cwd(), "private-checkout");
+  const filePath = join(cwd, "src", "work.ts");
+  for (const [messages, description] of [
+    [
+      [{ ruleId: null, message: "File ignored in " + cwd }],
+      "ESLint ignored this file",
+    ],
+    [[metric(3, 1000)], "invalid metric position"],
+    [
+      [{ severity: 2, ruleId: "unknown", message: cwd }],
+      "unexpected lint error",
+    ],
+    [
+      [{ ...metric(3), message: cwd }],
+      "unrecognised complexity metric message",
+    ],
+    [[metric(3), metric(4)], "conflicting metric messages"],
+  ]) {
+    const lint = {
+      lintText: async (source, options) => {
+        assert.equal(options.filePath, filePath);
+        return [{ messages }];
+      },
+    };
+    await assert.rejects(
+      lintSource({ records: [], lint, cwd }, "const a = 1;", filePath),
+      {
+        name: "SetupError",
+        message: `"src/work.ts": ${description}`,
+        exitCode: 2,
+      },
+    );
+  }
+});
+
+test("a lint error outside the checkout has no absolute path to display", async () => {
+  const cwd = join(process.cwd(), "consumer");
+  const path = join(process.cwd(), "unrelated", "work.ts");
+  const lint = { lintText: async () => [{ messages: [metric(2, 5)] }] };
+  for (const root of [undefined, cwd]) {
+    await assert.rejects(
+      lintSource({ records: [], lint, cwd: root }, "bad", path),
+      { name: "SetupError", message: '"<input>": invalid metric position' },
+    );
+  }
+});
+
 test("only located parser diagnostics are recoverable source errors", async () => {
   const simulate = (location) => {
     const messages = [

@@ -233,7 +233,7 @@ const uniqueKeys = (keys) => {
  * A message that lands in no recorded function is dropped, since a module-level
  * class static block legitimately reports without being a function.
  */
-export function joinMessages(recs, messages, filePath = "<input>") {
+export function joinMessages(recs, messages, label = "<input>") {
   const keys = uniqueKeys(recs.map((r) => r.key));
   const families = Map.groupBy(recs, (r) => r.key);
   const fns = recs.map((r, i) => ({
@@ -254,20 +254,18 @@ export function joinMessages(recs, messages, filePath = "<input>") {
       !Number.isSafeInteger(Number(found[1])) ||
       Number(found[1]) <= 0
     )
-      throw new SetupError(
-        `${filePath}: unrecognised ${m.ruleId} metric message`,
-      );
+      throw new SetupError(`${label}: unrecognised ${m.ruleId} metric message`);
     if (
       !Number.isSafeInteger(m.line) ||
       m.line <= 0 ||
       !Number.isSafeInteger(m.column) ||
       m.column <= 0
     )
-      throw new SetupError(`${filePath}: invalid metric position`);
+      throw new SetupError(`${label}: invalid metric position`);
     const location = `${m.ruleId}:${m.line}:${m.column}`;
     const value = Number(found[1]);
     if (seen.has(location) && seen.get(location) !== value)
-      throw new SetupError(`${filePath}: conflicting metric messages`);
+      throw new SetupError(`${label}: conflicting metric messages`);
     seen.set(location, value);
     const at = { line: m.line, column: m.column - 1 };
     let idx = -1;
@@ -282,14 +280,16 @@ export function joinMessages(recs, messages, filePath = "<input>") {
   return fns;
 }
 
+function sourceLabel(filePath, cwd) {
+  const path = cwd && isAbsolute(filePath) ? relative(cwd, filePath) : filePath;
+  if (isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`))
+    return '"<input>"';
+  return JSON.stringify(path.split(sep).join("/"));
+}
+
 // Internal parser exceptions can also be fatal. Only a located syntax
 // diagnostic identifies a file the combined inventory can report separately.
-function parserFailure({ ruleId, line, column }, filePath, cwd) {
-  const path =
-    cwd && isAbsolute(filePath)
-      ? relative(cwd, filePath).split(sep).join("/")
-      : filePath;
-  const label = JSON.stringify(path);
+function parserFailure({ ruleId, line, column }, label) {
   if (
     ruleId !== null ||
     !Number.isSafeInteger(line) ||
@@ -304,16 +304,17 @@ function parserFailure({ ruleId, line, column }, filePath, cwd) {
 }
 
 export async function lintSource(linter, text, filePath) {
+  const label = sourceLabel(filePath, linter.cwd);
   linter.records.length = 0;
   const [result] = await linter.lint.lintText(text, { filePath });
   const fatal = result.messages.find((m) => m.fatal);
-  if (fatal) throw parserFailure(fatal, filePath, linter.cwd);
+  if (fatal) throw parserFailure(fatal, label);
   // A path ESLint declines to lint (its default node_modules ignore, say)
   // returns no records at all, which would otherwise read as a clean file.
   const ignored = result.messages.find(
     (m) => m.ruleId === null && /ignored/i.test(m.message),
   );
-  if (ignored) throw new SetupError(`${filePath}: ${ignored.message}`);
+  if (ignored) throw new SetupError(`${label}: ESLint ignored this file`);
   const lines = text.split(/\r\n|\r|\n/u);
   for (const m of result.messages) {
     if (
@@ -325,11 +326,11 @@ export async function lintSource(linter, text, filePath) {
         m.column < 1 ||
         m.column > lines[m.line - 1].length + 1)
     )
-      throw new SetupError(`${filePath}: invalid metric position`);
+      throw new SetupError(`${label}: invalid metric position`);
     if (m.severity === 2 && !VALUE_RES.has(m.ruleId))
-      throw new SetupError(`${filePath}: unexpected lint error`);
+      throw new SetupError(`${label}: unexpected lint error`);
   }
-  return joinMessages(linter.records, result.messages, filePath);
+  return joinMessages(linter.records, result.messages, label);
 }
 
 export const candidates = (fns, ranges, thresholds) =>
