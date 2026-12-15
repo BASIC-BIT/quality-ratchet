@@ -13,15 +13,16 @@ import { supportsNodeVersion } from "./runtime.mjs";
 const toolRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 function valueOption(command, flag) {
   if (flag === "--repo") return true;
+  if (command === "verify-split") return flag === "--base" || flag === "--path";
   if (flag === "--path")
     return ["report-test-refactors", "report-refactors"].includes(command);
   return flag === "--base" && ["check", "explain-config"].includes(command);
 }
-function readValue(args, inlinePath) {
-  const value = inlinePath ?? args.shift();
+function readValue(args, inline) {
+  const value = inline ?? args.shift();
   if (
     !value ||
-    (inlinePath === undefined && value.startsWith("-")) ||
+    (inline === undefined && value.startsWith("-")) ||
     value.includes("\0")
   )
     throw new SetupError("Option requires a value");
@@ -37,6 +38,7 @@ export function parseArgs(argv) {
       "report-test-size",
       "report-test-refactors",
       "report-refactors",
+      "verify-split",
       "explain-config",
     ].includes(command)
   )
@@ -45,10 +47,13 @@ export function parseArgs(argv) {
   const seen = new Set();
   while (args.length) {
     const arg = args.shift();
-    const inlinePath = arg.startsWith("--path=")
-      ? arg.slice("--path=".length)
-      : undefined;
-    const flag = inlinePath === undefined ? arg : "--path";
+    const assignment = /^(--path|--destination)=(.*)$/su.exec(arg);
+    const flag = assignment?.[1] ?? arg;
+    const inline = assignment?.[2];
+    if (flag === "--destination" && command === "verify-split") {
+      (options.destinations ??= []).push(readValue(args, inline));
+      continue;
+    }
     if (seen.has(flag)) throw new SetupError("Duplicate option");
     seen.add(flag);
     if (flag === "--json") {
@@ -56,7 +61,7 @@ export function parseArgs(argv) {
       continue;
     }
     if (!valueOption(command, flag)) throw new SetupError("Unsupported option");
-    options[flag.slice(2)] = readValue(args, inlinePath);
+    options[flag.slice(2)] = readValue(args, inline);
   }
   return options;
 }
@@ -164,25 +169,31 @@ function inspectTool(argv) {
   }
   return false;
 }
+function printReport(options, report, renderText = render) {
+  console.log(
+    options.json ? JSON.stringify(report, null, 2) : renderText(report),
+  );
+}
 async function runCommand(options) {
+  if (options.command === "verify-split") {
+    const { verifySplit, renderSplit } =
+      await import("./reports/verify-split.mjs");
+    const report = verifySplit(options);
+    printReport(options, report, renderSplit);
+    return report.passed ? 0 : 1;
+  }
   if (options.command === "report-refactors") {
     const { reportRefactors, renderRefactors } =
       await import("./reports/refactors.mjs");
     const report = await reportRefactors(resolve(options.repo), options.path);
-    console.log(
-      options.json ? JSON.stringify(report, null, 2) : renderRefactors(report),
-    );
+    printReport(options, report, renderRefactors);
     return 0;
   }
   if (options.command === "report-test-refactors") {
     const { reportTestRefactors, renderTestRefactors } =
       await import("./reports/test-refactors.mjs");
     const report = reportTestRefactors(resolve(options.repo), options.path);
-    console.log(
-      options.json
-        ? JSON.stringify(report, null, 2)
-        : renderTestRefactors(report),
-    );
+    printReport(options, report, renderTestRefactors);
     return 0;
   }
   const comparison = resolveComparison({
@@ -210,7 +221,7 @@ async function runCommand(options) {
     };
     code = view.state === "error" ? 2 : 0;
   }
-  console.log(options.json ? JSON.stringify(report, null, 2) : render(report));
+  printReport(options, report);
   return code;
 }
 export async function main(argv = process.argv.slice(2)) {

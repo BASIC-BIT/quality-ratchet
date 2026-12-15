@@ -2,14 +2,16 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { commit, toolRoot, withRepo, write } from "./helpers/repo.mjs";
+import { verifySplit } from "../src/reports/verify-split.mjs";
+import { parseArgs } from "../src/cli.mjs";
+import { commit, git, toolRoot, withRepo, write } from "./helpers/repo.mjs";
 
-function run(repo, ...args) {
+function runJson(repo, command, ...args) {
   const result = spawnSync(
     process.execPath,
     [
       join(toolRoot, "bin/quality-ratchet.mjs"),
-      "report-refactors",
+      command,
       "--repo",
       repo,
       "--json",
@@ -17,8 +19,13 @@ function run(repo, ...args) {
     ],
     { encoding: "utf8" },
   );
-  assert.ok([0, 2].includes(result.status), result.stderr);
+  assert.ok([0, 1, 2].includes(result.status), result.stderr);
   return { status: result.status, ...JSON.parse(result.stdout) };
+}
+function run(repo, ...args) {
+  const out = runJson(repo, "report-refactors", ...args);
+  assert.ok([0, 2].includes(out.status));
+  return out;
 }
 const branchy = (count) =>
   "function check(input) {\n" +
@@ -186,4 +193,104 @@ test("focus accepts a leading dash through --path= without weakening flag checks
     );
     assert.equal(run(repo, "--path=").status, 2);
     assert.equal(run(repo, "--path", "--json").status, 2);
+  }));
+
+const split = (repo, base, ...paths) =>
+  runJson(
+    repo,
+    "verify-split",
+    "--base",
+    base,
+    "--path",
+    "src/report.ts",
+    ...paths,
+  );
+
+test("the original and all declared destinations must finish below 800 even if the growth gate passes", () =>
+  withRepo((repo) => {
+    write(repo, "src/report.ts", "// private\n".repeat(1000));
+    const base = commit(repo);
+    write(repo, "src/report.ts", "\n".repeat(999));
+    write(repo, "src/window.ts", "\n".repeat(800));
+    write(repo, "-case.test.ts", "\n".repeat(799));
+    const head = commit(repo);
+    const files = [
+      "--destination",
+      "src/window.ts",
+      "--destination=-case.test.ts",
+    ];
+    write(repo, "src/report.ts", "\n");
+    const failed = split(repo, base, ...files);
+    assert.equal(failed.status, 1);
+    assert.equal(failed.base, base);
+    assert.equal(failed.commit, head);
+    assert.deepEqual(failed.original, { path: "src/report.ts", lines: 1000 });
+    assert.equal(failed.targetBelow, 800);
+    assert.deepEqual(failed.destinations, [
+      { path: "src/report.ts", lines: 999, passed: false },
+      { path: "src/window.ts", lines: 800, passed: false },
+      { path: "-case.test.ts", lines: 799, passed: true },
+    ]);
+    assert.doesNotMatch(JSON.stringify(failed), /private/u);
+    write(repo, "src/window.ts", "\n".repeat(799));
+    commit(repo);
+    assert.equal(split(repo, base, ...files).status, 0);
+  }));
+
+const verify = (repo, base, ...destinations) =>
+  verifySplit({ repo, base, path: "src/report.ts", destinations });
+
+test("a removed original needs an explicit, present replacement", () =>
+  withRepo((repo) => {
+    write(repo, "src/report.ts", "\n".repeat(1001));
+    const base = commit(repo);
+    const renamed = "src/renamed.ts";
+    git(repo, "mv", "src/report.ts", renamed);
+    commit(repo);
+    assert.throws(() => verify(repo, base), /removed file/u);
+    assert.equal(verify(repo, base, renamed).passed, false);
+    write(repo, renamed, "\n");
+    commit(repo);
+    assert.equal(verify(repo, base, renamed).passed, true);
+    for (const [path, error] of [
+      ["gone.ts", /committed regular file/u],
+      ["../outside.ts", /Invalid Git source path/u],
+      ["src/report.ts", /once, excluding the original/u],
+      [renamed, /once, excluding the original/u],
+    ])
+      assert.throws(() => verify(repo, base, renamed, path), error);
+  }));
+
+test("the trigger must be an eligible committed file at the standard cap", () =>
+  withRepo((repo) => {
+    write(repo, "src/report.ts", "\n".repeat(999));
+    const small = commit(repo);
+    assert.throws(() => verify(repo, small), /standard 1,000-line cap/u);
+    write(repo, "src/report.ts", "\n".repeat(1001));
+    write(
+      repo,
+      "quality-ratchet.json",
+      JSON.stringify({
+        schemaVersion: 1,
+        overrides: [
+          {
+            files: ["src/*.ts"],
+            reason: "custom",
+            checks: { fileSize: { maxLines: 750 } },
+          },
+        ],
+      }),
+    );
+    const custom = commit(repo);
+    write(repo, "quality-ratchet.json", JSON.stringify({ schemaVersion: 1 }));
+    const trigger = commit(repo);
+    assert.throws(() => verify(repo, custom), /standard 1,000-line cap/u);
+    assert.equal(verify(repo, trigger).passed, false);
+    const usage = runJson(repo, "verify-split", "--path", "src/report.ts");
+    assert.equal(usage.status, 2);
+    assert.match(usage.error, /--base/u);
+    assert.throws(
+      () => parseArgs(["report-refactors", "--destination", "src/report.ts"]),
+      /Unsupported option/u,
+    );
   }));

@@ -8,7 +8,7 @@ The [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/latest)
 
 The [workflow example](examples/code-quality.yml) currently pins the [1.1.1 source candidate](docs/releases.md#111-candidate) for qualification. The [local setup](docs/local-use.md#installation-and-diagnostic-details) retains published v1.1.0. Qualify and publish the candidate, then verify its tag before consumer activation. Follow [adoption](docs/adoption.md) before changing consumer pins.
 
-Use the [refactor inventory](docs/local-use.md#refactor-inventory) to find oversized files, complex functions and repeated test structures on a committed revision. The [quality-refactor skill](.agents/skills/quality-refactor/SKILL.md) guides a focused refactor and its verification.
+Use the [refactor inventory](docs/local-use.md#refactor-inventory) to find oversized files, complex functions and repeated test structures on a committed revision. The [quality-refactor skill](.agents/skills/quality-refactor/SKILL.md) guides a focused refactor. Use [`verify-split`](docs/local-use.md#verify-a-file-split) to check that a 1,000-line file and its named destinations each finish below 800 lines.
 
 ## Start locally
 

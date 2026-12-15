@@ -1,0 +1,104 @@
+import { resolve } from "node:path";
+import {
+  assertRepository,
+  resolveCommit,
+  SetupError,
+  sourcePath,
+} from "../git/commands.mjs";
+import { loadPolicySelection } from "../git/comparison.mjs";
+import { treeEntries } from "../git/paths.mjs";
+import { readGitBlobs } from "../git/blobs.mjs";
+import { matchesScope, effectiveCheck } from "../config/resolve.mjs";
+import { sizeTarget } from "../refactor-guidance.mjs";
+import { physicalLines } from "../scanners/file-size.mjs";
+
+function checkedBlob(entry, policy) {
+  if (!entry || entry.type !== "blob" || entry.mode === "120000")
+    throw new SetupError(
+      "Expected a committed regular file for each split path",
+    );
+  const check = effectiveCheck(policy, "file-size", entry.path);
+  if (check.mode === "off" || !matchesScope(policy, "file-size", entry.path))
+    throw new SetupError("Split path is outside the enabled file-size scope");
+  return entry.hash;
+}
+
+function identifyOutputs(repo, commit, path, others) {
+  const outputs = new Map(
+    treeEntries(repo, commit).map((entry) => [entry.path, entry]),
+  );
+  const paths = others.map(sourcePath);
+  if (paths.includes(path) || new Set(paths).size !== paths.length)
+    throw new SetupError(
+      "List each additional destination once, excluding the original path",
+    );
+  if (outputs.has(path)) paths.unshift(path);
+  if (!paths.length)
+    throw new SetupError("A removed file needs at least one --destination");
+  return paths.map((p) => outputs.get(p));
+}
+
+// The triggering revision is explicit. A merge base could predate the oversized file.
+export function verifySplit(options) {
+  if (!options.base || !options.path)
+    throw new SetupError("verify-split requires --base and --path");
+  const repo = assertRepository(resolve(options.repo));
+  const base = resolveCommit(repo, options.base),
+    commit = resolveCommit(repo, "HEAD");
+  const path = sourcePath(options.path);
+  const { active } = loadPolicySelection({
+    repo,
+    baselineSha: base,
+    currentTree: base,
+  });
+  const original = treeEntries(repo, base).find((entry) => entry.path === path);
+  const hash = checkedBlob(original, active);
+  const { maxLines } = effectiveCheck(active, "file-size", path).thresholds;
+  const targetBelow = sizeTarget(maxLines);
+  const outputs = identifyOutputs(
+    repo,
+    commit,
+    path,
+    options.destinations ?? [],
+  );
+  const blobs = readGitBlobs(repo, [
+    hash,
+    ...outputs.map((entry) => checkedBlob(entry, active)),
+  ]);
+  const count = () => physicalLines(blobs.next().value.toString("utf8"));
+  const lines = count();
+  if (!targetBelow || lines < maxLines)
+    throw new SetupError(
+      "Expected an original file at or above the standard 1,000-line cap",
+    );
+  const destinations = outputs.map((entry) => {
+    const measured = count();
+    return {
+      path: entry.path,
+      lines: measured,
+      passed: measured < targetBelow,
+    };
+  });
+  return {
+    schemaVersion: 1,
+    command: "verify-split",
+    base,
+    commit,
+    original: { path, lines },
+    targetBelow,
+    destinations,
+    passed: destinations.every((row) => row.passed),
+  };
+}
+
+export function renderSplit(report) {
+  return [
+    "Original " + JSON.stringify(report.original) + " at " + report.base,
+    "Each listed destination must be below " +
+      report.targetBelow +
+      " physical lines at " +
+      report.commit +
+      ".",
+    ...report.destinations.map((row) => JSON.stringify(row)),
+  ].join("\n");
+}

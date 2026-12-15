@@ -24,4 +24,6 @@ Give the worker an isolated revision or the current patch, exact ownership, the 
 
 Require the patch, original-to-new case mapping, before and after measurements for every destination and focused test results. Review the actual diff for behavior drift, stale string references, lost assertions, shared mutable state, copied blocks and complexity moved into new helpers. Avoid line packing, arbitrary numbered files and threshold exceptions.
 
+For a committed 1,000-line finding, save the triggering commit ID. After committing the refactor, run [`verify-split`](../../../docs/local-use.md#verify-a-file-split) with `--base` set to that ID, `--path` set to the original path and one `--destination` for each additional file that received code. Check the diff for omitted paths. The command includes the original automatically if it still exists and fails at 800 lines. For an uncommitted finding, measure each destination directly.
+
 Run focused tests and the consumer's normal quality check against the intended base. Rerun the inventory on the committed revision to catch inherited debt the growth check allows. Keep structural matches advisory. Document why any intentionally separate cases should stay that way.
