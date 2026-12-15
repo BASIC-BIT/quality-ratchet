@@ -7,7 +7,7 @@ import { verifySplit } from "../src/reports/verify-split.mjs";
 import { parseArgs } from "../src/cli.mjs";
 import { commit, git, toolRoot, withRepo, write } from "./helpers/repo.mjs";
 
-function runJson(repo, command, ...args) {
+function runCommand(repo, command, ...args) {
   const result = spawnSync(
     process.execPath,
     [
@@ -15,12 +15,15 @@ function runJson(repo, command, ...args) {
       command,
       "--repo",
       repo,
-      "--json",
       ...args,
     ],
     { encoding: "utf8" },
   );
   assert.ok([0, 1, 2].includes(result.status), result.stderr);
+  return result;
+}
+function runJson(repo, command, ...args) {
+  const result = runCommand(repo, command, "--json", ...args);
   return { status: result.status, ...JSON.parse(result.stdout) };
 }
 function run(repo, ...args) {
@@ -414,4 +417,40 @@ test("a failed committed read identifies the source batch and stays fatal", () =
         error.message.includes(hash) &&
         !error.message.includes(repo),
     );
+  }));
+
+test("documented text commands show refactor groups and split results without fixture values", () =>
+  withRepo((repo) => {
+    const path = "src/report.ts",
+      destination = "src/periods.ts";
+    write(repo, path, "\n".repeat(1000));
+    const base = commit(repo);
+    write(repo, path, "\n".repeat(799));
+    write(repo, destination, "\n".repeat(800));
+    write(repo, "test/a.test.ts", setup(1));
+    write(repo, "test/b.test.ts", setup(2));
+    const head = commit(repo);
+    for (const command of ["report-test-refactors", "report-refactors"]) {
+      const { status, stdout } = runCommand(repo, command);
+      assert.equal(status, 0, stdout);
+      assert.ok(stdout.includes(head));
+      assert.match(stdout, /same-fixture-shape/u);
+      assert.match(stdout, /test\/b\.test\.ts/u);
+      assert.doesNotMatch(stdout, /private-data/u);
+    }
+    const split = runCommand(
+      repo,
+      "verify-split",
+      "--base",
+      base,
+      "--path",
+      path,
+      "--destination",
+      destination,
+    );
+    assert.equal(split.status, 1, split.stdout);
+    assert.ok(split.stdout.includes(base) && split.stdout.includes(head));
+    assert.match(split.stdout, /below 800 physical lines/u);
+    assert.match(split.stdout, /src\/report\.ts.*"lines":799,"passed":true/u);
+    assert.match(split.stdout, /src\/periods\.ts.*"lines":800,"passed":false/u);
   }));

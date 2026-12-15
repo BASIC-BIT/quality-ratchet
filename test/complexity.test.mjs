@@ -574,7 +574,12 @@ test("only located parser diagnostics are recoverable source errors", async () =
       },
     ];
     const lint = { lintText: async () => [{ messages }] };
-    return lintSource({ records: [], lint }, "bad", "bad.ts");
+    const cwd = join(process.cwd(), "private-checkout");
+    return lintSource(
+      { records: [], lint, cwd },
+      "bad",
+      join(cwd, "src", "bad.ts"),
+    );
   };
   // The TypeScript parser can point at column zero on the last line.
   await assert.rejects(simulate({ line: 1, column: 0 }), SourceParseError);
@@ -588,6 +593,8 @@ test("only located parser diagnostics are recoverable source errors", async () =
       (error) =>
         error instanceof SetupError &&
         !(error instanceof SourceParseError) &&
+        error.message.includes("src/bad.ts") &&
+        !error.message.includes("private-checkout") &&
         !error.message.includes("private parser detail"),
     );
   }

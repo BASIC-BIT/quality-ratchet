@@ -1,6 +1,6 @@
 // Adapted from immutable Chronote/Perkcord generic gates; terms in docs/provenance.md.
 import { createRequire } from "node:module";
-import { join, relative, isAbsolute } from "node:path";
+import { join, relative, isAbsolute, sep } from "node:path";
 import { overlaps } from "../git/diff.mjs";
 import { SetupError, SourceParseError } from "../git/commands.mjs";
 const keyName = (key) => {
@@ -154,6 +154,7 @@ export function makeLinter(cwd, toolRoot) {
   }
   const records = [];
   return {
+    cwd,
     records,
     lint: new ESLint({
       cwd,
@@ -283,7 +284,12 @@ export function joinMessages(recs, messages, filePath = "<input>") {
 
 // Internal parser exceptions can also be fatal. Only a located syntax
 // diagnostic identifies a file the combined inventory can report separately.
-function parserFailure({ ruleId, line, column }, filePath) {
+function parserFailure({ ruleId, line, column }, filePath, cwd) {
+  const path =
+    cwd && isAbsolute(filePath)
+      ? relative(cwd, filePath).split(sep).join("/")
+      : filePath;
+  const label = JSON.stringify(path);
   if (
     ruleId !== null ||
     !Number.isSafeInteger(line) ||
@@ -291,15 +297,17 @@ function parserFailure({ ruleId, line, column }, filePath) {
     !Number.isSafeInteger(column) ||
     column < 0
   )
-    return new SetupError("ESLint failed without a usable syntax diagnostic");
-  return new SourceParseError(`${filePath}:${line}: Parsing error`);
+    return new SetupError(
+      label + ": ESLint failed without a usable syntax diagnostic",
+    );
+  return new SourceParseError(`${label}:${line}: Parsing error`);
 }
 
 export async function lintSource(linter, text, filePath) {
   linter.records.length = 0;
   const [result] = await linter.lint.lintText(text, { filePath });
   const fatal = result.messages.find((m) => m.fatal);
-  if (fatal) throw parserFailure(fatal, filePath);
+  if (fatal) throw parserFailure(fatal, filePath, linter.cwd);
   // A path ESLint declines to lint (its default node_modules ignore, say)
   // returns no records at all, which would otherwise read as a clean file.
   const ignored = result.messages.find(
