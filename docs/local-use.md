@@ -80,7 +80,9 @@ The inventory includes existing debt even when a pull request has no blocking re
 
 Use the [quality-refactor skill](../.agents/skills/quality-refactor/SKILL.md) for findings marked `dedicated`. That includes oversized files, over-limit functions above 50 on either measure, and groups with three or more occurrences. The standard 1,000-line cap carries a `targetBelow` of 800. For custom caps use the consumer's guidance. A three-occurrence fixture group can be local to one file. Cross-file pairs remain visible for review.
 
-These are review recommendations. The command exits 0 with a complete inventory and 2 on failure. The strict Git comparison and its exception policy remain unchanged. The hosted summary and local check point to the skill on relevant regressions without running a second repository scan.
+The command exits 0 for a complete inventory and 2 on failure. When a file fails to parse, the combined inventory still returns the sizes and findings it could measure. It lists each missing check and repository-relative path in `unparsed`. Text output shows the first 12. Resolve the listed failures before treating empty categories as clean. A test focus can report an unparsed fixture partner outside the requested path. The dedicated `report-test-refactors` command still stops on the first parse error.
+
+These are review recommendations. The strict Git comparison and its exception policy remain unchanged. The hosted summary and local check point to the skill on relevant regressions without running a second repository scan.
 
 ## Verify a file split
 

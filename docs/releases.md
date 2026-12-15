@@ -1,3 +1,9 @@
+## Unreleased refactor workflow
+
+The source branch adds `report-refactors`, `report-test-refactors`, `verify-split`, local and hosted refactor guidance, and batched Git reads and hashing. The [1.1.1 candidate](#111-candidate) predates these changes. Use a reviewed checkout containing the commands for [local analysis](local-use.md#refactor-inventory).
+
+Package metadata still reports 1.1.1 during development. Identify the actual source by commit and compare `tool-manifest --json` with the qualified assets. Version selection and qualification for this work remain separate release steps. Existing release pins keep their original behavior.
+
 ## 1.1.1 candidate
 
 Image-heavy changes can exceed Git's 64 MiB captured-output buffer before source scanning starts. This candidate writes the forced-text patch to tool-owned temporary storage, then reads file and hunk headers in bounded chunks. It preserves source ranges, renames, consumer-attribute protections, scanner versions and policy thresholds.

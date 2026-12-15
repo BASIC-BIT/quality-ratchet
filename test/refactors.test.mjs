@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderRefactors } from "../src/reports/refactors.mjs";
 import { verifySplit } from "../src/reports/verify-split.mjs";
 import { parseArgs } from "../src/cli.mjs";
 import { commit, git, toolRoot, withRepo, write } from "./helpers/repo.mjs";
@@ -104,7 +105,12 @@ test("only selected checks run, using effective thresholds for the focus file", 
       cognitive: 4,
     });
     assert.deepEqual(report.fixtures, []);
-    assert.equal(run(repo).status, 2);
+    const incomplete = run(repo);
+    assert.equal(incomplete.status, 2);
+    assert.deepEqual(incomplete.unparsed, [
+      { path: "test/ignored.test.ts", check: "complexity" },
+    ]);
+    assert.deepEqual(incomplete.complexity, report.complexity);
   }));
 
 const setup = (id) =>
@@ -324,4 +330,40 @@ test("explicit fixtures count toward a split even when excluded from routine che
     write(repo, path, "\n".repeat(799));
     commit(repo);
     assert.equal(verify(repo, base, path).passed, true);
+  }));
+
+test("an incomplete inventory retains measured results without echoing bad source", () =>
+  withRepo((repo) => {
+    const broken = "test/a.test.ts";
+    const focus = "test/b.test.ts";
+    write(repo, broken, "const privateValue = ???;\n" + "\n".repeat(999));
+    write(repo, focus, setup(1) + "\n" + branchy(15));
+    write(repo, "test/c.test.ts", setup(2));
+    commit(repo);
+    const result = run(repo);
+    assert.equal(result.status, 2);
+    assert.equal(result.strictExitCode, 2);
+    assert.match(result.error, /incomplete/i);
+    assert.deepEqual(result.unparsed, [
+      { path: broken, check: "test-structure" },
+      { path: broken, check: "complexity" },
+    ]);
+    assert.equal(result.size[0].path, broken);
+    assert.equal(result.size[0].lines, 1000);
+    assert.equal(result.complexity[0].path, focus);
+    assert.equal(result.fixtures[0].files, 2);
+    assert.doesNotMatch(JSON.stringify(result), /privateValue|private-data/u);
+
+    const focused = run(repo, "--path", focus);
+    assert.equal(focused.status, 2);
+    assert.deepEqual(focused.unparsed, [
+      { path: broken, check: "test-structure" },
+    ]);
+    assert.deepEqual(focused.size, []);
+    assert.deepEqual(focused.complexity, result.complexity);
+    assert.deepEqual(focused.fixtures, result.fixtures);
+    const text = renderRefactors(focused);
+    assert.match(text, /incomplete/i);
+    assert.ok(text.includes(broken));
+    assert.doesNotMatch(text, /privateValue|private-data/u);
   }));

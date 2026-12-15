@@ -187,7 +187,7 @@ async function runCommand(options) {
       await import("./reports/refactors.mjs");
     const report = await reportRefactors(resolve(options.repo), options.path);
     printReport(options, report, renderRefactors);
-    return 0;
+    return report.strictExitCode ?? 0;
   }
   if (options.command === "report-test-refactors") {
     const { reportTestRefactors, renderTestRefactors } =

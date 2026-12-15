@@ -10,6 +10,7 @@ import {
   makeLinter,
   lintSource,
 } from "../src/complexity/identity.mjs";
+import { SetupError, SourceParseError } from "../src/git/commands.mjs";
 import { encodeScanContext } from "../src/contracts.mjs";
 import {
   withRepo,
@@ -561,3 +562,33 @@ for (const extension of ["py", "unknown"]) {
       assert.equal(report.coverage.baselineFiles, 1);
     }));
 }
+
+test("only located parser diagnostics are recoverable source errors", async () => {
+  const simulate = (location) => {
+    const messages = [
+      {
+        ruleId: null,
+        fatal: true,
+        message: "private parser detail",
+        ...location,
+      },
+    ];
+    const lint = { lintText: async () => [{ messages }] };
+    return lintSource({ records: [], lint }, "bad", "bad.ts");
+  };
+  // The TypeScript parser can point at column zero on the last line.
+  await assert.rejects(simulate({ line: 1, column: 0 }), SourceParseError);
+  for (const diagnosis of [
+    {},
+    { line: 1 },
+    { line: 1, column: 2, ruleId: "other" },
+  ]) {
+    await assert.rejects(
+      simulate(diagnosis),
+      (error) =>
+        error instanceof SetupError &&
+        !(error instanceof SourceParseError) &&
+        !error.message.includes("private parser detail"),
+    );
+  }
+});

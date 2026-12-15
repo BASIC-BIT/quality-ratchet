@@ -7,6 +7,8 @@ description: Refactor oversized JS or TS files, high cyclomatic or cognitive com
 
 Start with the failing check or the [committed inventory](../../../docs/local-use.md#refactor-inventory). Read the whole function or suite and the surrounding callers. Identify the responsibility, the behavior others depend on and a focused test that can show a regression.
 
+If the inventory exits 2, review any `unparsed` paths and checks. Use the available findings to start work. Resolve missing coverage before reporting that the repository is clear.
+
 ## Choose the work
 
 - **File size.** For a 1,000-line finding, bring the original and each new module below 800 physical lines. Split by responsibility. Count all destinations, including fixtures and helpers. Keep other consumer limits intact.

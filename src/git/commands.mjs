@@ -7,6 +7,10 @@ export class SetupError extends Error {
     this.exitCode = 2;
   }
 }
+// Only a source parse failure can leave useful partial results in an inventory.
+// It is still an operational error for the scanners and the strict check.
+export class SourceParseError extends SetupError {}
+
 export function sourcePath(path) {
   if (
     typeof path !== "string" ||

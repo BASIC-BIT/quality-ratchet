@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import ts from "typescript";
-import { SetupError } from "../git/commands.mjs";
+import { SetupError, SourceParseError } from "../git/commands.mjs";
 import { comparePaths } from "./scope.mjs";
 import { reviewSources } from "./review-sources.mjs";
 
@@ -90,8 +90,12 @@ function testBody(node, source) {
 
 function sourceCandidates(path, text) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  if (!Array.isArray(source.parseDiagnostics))
+    throw new SetupError("TypeScript parse diagnostics unavailable");
   if (source.parseDiagnostics.length)
-    throw new SetupError(`Cannot parse test source ${JSON.stringify(path)}`);
+    throw new SourceParseError(
+      `Cannot parse test source ${JSON.stringify(path)}`,
+    );
   const candidates = [];
   const line = (position) =>
     source.getLineAndCharacterOfPosition(position).line + 1;

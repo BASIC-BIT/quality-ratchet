@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { join, relative, isAbsolute } from "node:path";
 import { overlaps } from "../git/diff.mjs";
-import { SetupError } from "../git/commands.mjs";
+import { SetupError, SourceParseError } from "../git/commands.mjs";
 const keyName = (key) => {
   if (!key) return null;
   if (key.type === "Identifier" || key.type === "PrivateIdentifier")
@@ -281,11 +281,25 @@ export function joinMessages(recs, messages, filePath = "<input>") {
   return fns;
 }
 
+// Internal parser exceptions can also be fatal. Only a located syntax
+// diagnostic identifies a file the combined inventory can report separately.
+function parserFailure({ ruleId, line, column }, filePath) {
+  if (
+    ruleId !== null ||
+    !Number.isSafeInteger(line) ||
+    line < 1 ||
+    !Number.isSafeInteger(column) ||
+    column < 0
+  )
+    return new SetupError("ESLint failed without a usable syntax diagnostic");
+  return new SourceParseError(`${filePath}:${line}: Parsing error`);
+}
+
 export async function lintSource(linter, text, filePath) {
   linter.records.length = 0;
   const [result] = await linter.lint.lintText(text, { filePath });
   const fatal = result.messages.find((m) => m.fatal);
-  if (fatal) throw new SetupError(`${filePath}:${fatal.line}: Parsing error`);
+  if (fatal) throw parserFailure(fatal, filePath);
   // A path ESLint declines to lint (its default node_modules ignore, say)
   // returns no records at all, which would otherwise read as a clean file.
   const ignored = result.messages.find(
