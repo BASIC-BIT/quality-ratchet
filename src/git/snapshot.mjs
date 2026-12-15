@@ -5,10 +5,11 @@ import {
   readFileSync,
   writeFileSync,
   rmSync,
+  unlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { git, SetupError, resolveCommit } from "./commands.mjs";
+import { dirname, join, resolve } from "node:path";
+import { git, SetupError, resolveCommit, sourcePath } from "./commands.mjs";
 import {
   enumerateSources,
   inspectPath,
@@ -111,6 +112,74 @@ export function createSourceSnapshot(context) {
     throw error;
   }
 }
+function hashBatch(repo, files) {
+  let output;
+  try {
+    // Snapshot prefixes can put otherwise valid Windows paths beyond MAX_PATH.
+    output = git(repo, [
+      "-c",
+      "core.longpaths=true",
+      "hash-object",
+      "--no-filters",
+      "-w",
+      "--",
+      ...files,
+    ]);
+  } catch (cause) {
+    // Preserve the OS error and path for unreadable inputs. Probe only on failure.
+    for (const file of files) readFileSync(file);
+    throw new SetupError("Git hash-object failed", { cause });
+  }
+  const hashes = output.trimEnd().split(/\r?\n/u);
+  if (
+    hashes.length !== files.length ||
+    hashes.some((hash) => !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(hash))
+  )
+    throw new SetupError("Invalid snapshot hash batch");
+  return hashes;
+}
+
+// Keep paths as separate arguments so tabs, quotes and newlines stay literal.
+// Bound each invocation well below the Windows command-line limit.
+function snapshotHashes(repo, directory, paths, normalizeEolPaths) {
+  const scratch = normalizeEolPaths?.size
+    ? mkdtempSync(join(repo, "eol-"))
+    : null;
+  const hashes = [];
+  let batch = [],
+    length = 0;
+  const flush = () => {
+    hashes.push(...hashBatch(repo, batch));
+    if (scratch) {
+      for (const file of batch) {
+        if (dirname(file) === scratch) unlinkSync(file);
+      }
+    }
+    batch = [];
+    length = 0;
+  };
+  try {
+    for (const path of paths) {
+      let file = resolve(directory, sourcePath(path));
+      if (normalizeEolPaths?.has(path)) {
+        const bytes = readFileSync(file);
+        if (bytes.includes("\r\n")) {
+          file = resolve(scratch, String(hashes.length + batch.length));
+          writeFileSync(file, canonicalGitEol(bytes));
+        }
+      }
+      const cost = Buffer.byteLength(file) + 3;
+      if (batch.length && length + cost > 8192) flush();
+      batch.push(file);
+      length += cost;
+    }
+    if (batch.length) flush();
+    return hashes;
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 /** Comparison blobs/index writes stay isolated. Local projections use captured
  * Git EOL provenance; source snapshots and the consumer index keep raw bytes. */
 export function writeSnapshotTree(
@@ -120,14 +189,9 @@ export function writeSnapshotTree(
   normalizeEolPaths = null,
 ) {
   git(repo, ["read-tree", "--empty"]);
+  const hashes = snapshotHashes(repo, directory, paths, normalizeEolPaths);
   const records = paths
-    .map((path) => {
-      const bytes = readFileSync(join(directory, path));
-      const hash = git(repo, ["hash-object", "--no-filters", "-w", "--stdin"], {
-        input: normalizeEolPaths?.has(path) ? canonicalGitEol(bytes) : bytes,
-      }).trim();
-      return `100644 ${hash}\t${path}\0`;
-    })
+    .map((path, index) => `100644 ${hashes[index]}\t${path}\0`)
     .join("");
   git(repo, ["update-index", "-z", "--index-info"], { input: records });
   return git(repo, ["write-tree"]).trim();
