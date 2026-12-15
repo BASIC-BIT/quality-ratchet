@@ -25,12 +25,37 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  select-ci:
+    if: >-
+      github.event_name == 'pull_request' && github.run_attempt == 1 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'ci:full') &&
+      !inputs.candidate
+    permissions:
+      contents: read
+    uses: BITRATE-Labs/ci-select/.github/workflows/select-ci.yml@v1
+    with:
+      checks: |
+        {
+          "windows": "Run the full quality-ratchet test suite on Windows using the pinned and latest Node 24. Retain for scanner or runner code, Git operations, file paths, process and shell behavior, packaging or dependency changes, fixtures, tests, toolchain and CI changes. Documentation, adoption guidance and hosted Linux-only usage examples can be unrelated."
+        }
+    secrets:
+      decisions-api-key: ${{ secrets.CI_DECISIONS_API_KEY }}
+
   checks:
+    needs: select-ci
+    if: ${{ !cancelled() }}
     name: Checks (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # ci-select v1 logs each answer and wraps skipped IDs in commas.
+        # Keep these Windows rows optional in branch rules. Required checks must always exist.
+        os: >-
+          ${{ fromJSON(needs.select-ci.result == 'success' &&
+          contains(needs.select-ci.outputs.skip-list, ',windows,') &&
+          '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
         node: ["24.22.1", "24"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
