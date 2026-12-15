@@ -20,7 +20,7 @@ export function refactorGuidance(scan) {
   if (!blocking.length) return null;
   if (
     scan.name === "file-size" &&
-    blocking.some((row) => sizeTarget(row.thresholds.maxLines))
+    blocking.some((row) => sizeTarget(row.thresholds?.maxLines))
   )
     return "For a blocking 1,000-line finding, bring the original and split files below 800 lines.";
   if (scan.name === "complexity")

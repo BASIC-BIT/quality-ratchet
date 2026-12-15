@@ -145,6 +145,7 @@ test("dedicated review guidance is specific to the failing gate", async () => {
     refactorInstructions([{ name: "complexity", report: { findings: [] } }]),
     [],
   );
+  assert.equal(hint("file-size", {}), null);
   assert.equal(isExtreme({ cyclomatic: 50, cognitive: 15 }), false);
   assert.match(
     hint("complexity", { cyclomatic: 12, cognitive: 51 }),
@@ -375,4 +376,42 @@ test("an incomplete inventory retains measured results without echoing bad sourc
     assert.match(text, /incomplete/i);
     assert.ok(text.includes(broken));
     assert.doesNotMatch(text, /privateValue|private-data/u);
+  }));
+
+test("the combined inventory marks three identical test bodies for dedicated review", () =>
+  withRepo((repo) => {
+    const path = "test/copied.test.ts";
+    const cases = ["first", "second", "third"].map((title) =>
+      [
+        'it("' + title + '", () => {',
+        setup(1),
+        "const n = read();",
+        "expect(n).toBe(1);",
+        "});",
+      ].join("\n"),
+    );
+    write(repo, path, cases.join("\n"));
+    commit(repo);
+    const report = run(repo);
+    assert.equal(report.status, 0);
+    assert.equal(report.tests.length, 1);
+    assert.equal(report.tests[0].reason, "identical-test-body");
+    assert.equal(report.tests[0].dedicated, true);
+    assert.equal(report.tests[0].occurrences.length, 3);
+    assert.doesNotMatch(JSON.stringify(report), /private-data/u);
+  }));
+
+test("a failed committed read identifies the source batch and stays fatal", () =>
+  withRepo(async (repo) => {
+    const { readSources } = await import("../src/reports/review-sources.mjs");
+    const path = "test/cases.test.ts";
+    const hash = "0".repeat(40);
+    assert.throws(
+      () => Array.from(readSources(repo, [{ path, hash }])),
+      (error) =>
+        error.exitCode === 2 &&
+        error.message.includes(path) &&
+        error.message.includes(hash) &&
+        !error.message.includes(repo),
+    );
   }));

@@ -157,3 +157,54 @@ test("destructuring, computed keys and wrapped access preserve the key, not the 
       ],
     );
   }));
+
+test("identical test bodies with different titles appear once in their own suite", () =>
+  withRepo((repo) => {
+    const path = "test/copy.test.ts";
+    const source = [
+      scenario("private-first", 2),
+      scenario("private-second", 2),
+      scenario("private-third", 2),
+      'describe("other", () => {',
+      scenario("private-elsewhere", 2),
+      "});",
+    ];
+    write(repo, path, source.join("\n"));
+    commit(repo);
+    const result = cli(repo);
+    assert.equal(result.status, 0);
+    assert.doesNotMatch(result.stdout, /private-/u);
+    const { tests } = JSON.parse(result.stdout);
+    assert.deepEqual(tests, [
+      {
+        reason: "identical-test-body",
+        files: 1,
+        occurrences: [1, 8, 15].map((start) => ({
+          path,
+          start,
+          end: start + 6,
+        })),
+      },
+    ]);
+  }));
+
+test("a variant keeps repeated bodies and fixtures visible within one group", async () => {
+  const { testGroups } = await import("../src/reports/test-refactors.mjs");
+  const groups = testGroups(true);
+  const values = [2, 2, 3, 3, 2];
+  const cases = values.map((v, i) => scenario("private-case-" + i, v));
+  const fixtures = values.map((v) => fixture("insert", "private-value-" + v));
+  groups.add("test/mixed.test.ts", [...cases, ...fixtures].join("\n"));
+  const report = groups.finish();
+  assert.equal(report.tests.length, 1);
+  assert.equal(report.fixtures.length, 1);
+  assert.equal(report.tests[0].reason, "same-test-body-shape");
+  assert.equal(report.fixtures[0].reason, "same-fixture-shape");
+  for (const group of [...report.tests, ...report.fixtures]) {
+    assert.deepEqual(
+      group.occurrences.map((row) => row.sameAs),
+      [undefined, 1, undefined, 3, 1],
+    );
+  }
+  assert.doesNotMatch(JSON.stringify(report), /private-|[a-f0-9]{64}/u);
+});

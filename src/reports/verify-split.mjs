@@ -7,17 +7,17 @@ import {
 } from "../git/commands.mjs";
 import { loadPolicySelection } from "../git/comparison.mjs";
 import { treeEntries } from "../git/paths.mjs";
-import { readGitBlobs } from "../git/blobs.mjs";
+import { readSources } from "./review-sources.mjs";
 import { matchesScope, effectiveCheck } from "../config/resolve.mjs";
 import { sizeTarget } from "../refactor-guidance.mjs";
 import { physicalLines } from "../scanners/file-size.mjs";
 
-function regularBlob(entry) {
+function regularFile(entry) {
   if (!entry || entry.type !== "blob" || entry.mode === "120000")
     throw new SetupError(
       "Expected a committed regular file for each split path",
     );
-  return entry.hash;
+  return entry;
 }
 
 function triggerCheck(entry, policy) {
@@ -55,8 +55,9 @@ export function verifySplit(options) {
     baselineSha: base,
     currentTree: base,
   });
-  const original = treeEntries(repo, base).find((entry) => entry.path === path);
-  const hash = regularBlob(original);
+  const original = regularFile(
+    treeEntries(repo, base).find((entry) => entry.path === path),
+  );
   const { maxLines } = triggerCheck(original, active).thresholds;
   const targetBelow = sizeTarget(maxLines);
   if (!targetBelow)
@@ -70,9 +71,9 @@ export function verifySplit(options) {
     commit,
     path,
     options.destinations ?? [],
-  );
-  const blobs = readGitBlobs(repo, [hash, ...outputs.map(regularBlob)]);
-  const count = () => physicalLines(blobs.next().value.toString("utf8"));
+  ).map(regularFile);
+  const sources = readSources(repo, [original, ...outputs]);
+  const count = () => physicalLines(sources.next().value.text);
   const lines = count();
   if (lines < maxLines)
     throw new SetupError(

@@ -131,6 +131,25 @@ function sourceCandidates(path, text) {
   return candidates;
 }
 
+function groupReason(kind, identical) {
+  if (kind === "test")
+    return identical ? "identical-test-body" : "same-test-body-shape";
+  return identical ? "identical-fixture" : "same-fixture-shape";
+}
+
+// In a mixed group, point copies at the first matching occurrence. Keep
+// fingerprints internal and use one-based positions in the displayed order.
+function groupLocations(group, distinct) {
+  if (distinct === 1 || distinct === group.length)
+    return group.map((item) => item.location);
+  const first = new Map();
+  return group.map(({ exact, location }, index) => {
+    if (first.has(exact)) return { ...location, sameAs: first.get(exact) };
+    first.set(exact, index + 1);
+    return location;
+  });
+}
+
 function groupsFor(buckets, kind, path, includeLocal) {
   return [...buckets.values()]
     .filter(
@@ -142,19 +161,14 @@ function groupsFor(buckets, kind, path, includeLocal) {
       const substantial = group.length >= 3;
       if (
         kind === "test"
-          ? exactShapes < 2
+          ? group.length < 2
           : files < 2 && !(includeLocal && substantial)
       )
         return [];
-      const occurrences = group.map((item) => item.location);
+      const occurrences = groupLocations(group, exactShapes);
       return [
         {
-          reason:
-            kind === "test"
-              ? "same-test-body-shape"
-              : exactShapes === 1
-                ? "identical-fixture"
-                : "same-fixture-shape",
+          reason: groupReason(kind, exactShapes === 1),
           files,
           ...(includeLocal && { dedicated: substantial }),
           occurrences,

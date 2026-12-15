@@ -22,15 +22,30 @@ function planFile(policy, entry, testsOnly) {
   return { path, hash, structural, size, complexity };
 }
 
-function* readSources(repo, entries) {
+function sourceText(blobs, { path, hash }) {
+  try {
+    return blobs.next().value.toString("utf8");
+  } catch (cause) {
+    if (!(cause instanceof SetupError)) throw cause;
+    // The reader may fail on a whole batch. Name its start without blaming a specific file.
+    throw new SetupError(
+      "Unable to read committed sources starting at " +
+        JSON.stringify(path) +
+        " (blob " +
+        hash +
+        ").",
+      { cause },
+    );
+  }
+}
+
+export function* readSources(repo, entries) {
   const blobs = readGitBlobs(
     repo,
     entries.map((entry) => entry.hash),
   );
-  for (const entry of entries) {
-    const bytes = blobs.next().value;
-    yield { ...entry, text: bytes.toString("utf8") };
-  }
+  for (const entry of entries)
+    yield { ...entry, text: sourceText(blobs, entry) };
 }
 
 /** Pin source and policy to the same immutable commit. A test focus needs partners anywhere in scope. */
