@@ -12,10 +12,10 @@ import { matchesScope, effectiveCheck } from "../config/resolve.mjs";
 import { sizeTarget } from "../refactor-guidance.mjs";
 import { physicalLines } from "../scanners/file-size.mjs";
 
-function regularFile(entry) {
+function regularFile(entry, path, revision) {
   if (!entry || entry.type !== "blob" || entry.mode === "120000")
     throw new SetupError(
-      "Expected a committed regular file for each split path",
+      `Expected a committed regular file at ${revision} for ${JSON.stringify(path)}`,
     );
   return entry;
 }
@@ -39,7 +39,7 @@ function identifyOutputs(repo, commit, path, others) {
   if (outputs.has(path)) paths.unshift(path);
   if (!paths.length)
     throw new SetupError("A removed file needs at least one --destination");
-  return paths.map((p) => outputs.get(p));
+  return paths.map((p) => regularFile(outputs.get(p), p, "HEAD"));
 }
 
 // The triggering revision is explicit. A merge base could predate the oversized file.
@@ -57,6 +57,8 @@ export function verifySplit(options) {
   });
   const original = regularFile(
     treeEntries(repo, base).find((entry) => entry.path === path),
+    path,
+    "the base",
   );
   const { maxLines } = triggerCheck(original, active).thresholds;
   const targetBelow = sizeTarget(maxLines);
@@ -71,7 +73,7 @@ export function verifySplit(options) {
     commit,
     path,
     options.destinations ?? [],
-  ).map(regularFile);
+  );
   const sources = readSources(repo, [original, ...outputs]);
   const count = () => physicalLines(sources.next().value.text);
   const lines = count();

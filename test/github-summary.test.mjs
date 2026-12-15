@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { assetFiles } from "../src/tool-manifest.mjs";
+import { toolRoot } from "./helpers/repo.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSummary } from "../src/github/summary.mjs";
@@ -7,29 +7,10 @@ import { skillLocation } from "../src/refactor-guidance.mjs";
 
 const skill = ".agents/skills/quality-refactor/SKILL.md";
 
-test("the published refactor guide has the same contents as the checked-in skill", () => {
-  // Record the published commit and its Git blob together. Shallow CI checkouts
-  // need no network access or extra history to check the working copy.
-  const revision = "e51840ee7a5eea6c945069bbc2fcd893cd245b4a";
-  const expectedBlob = "e53878d44d52e7274ea4fec8a988f1b36726bd62";
-  assert.ok(
-    skillLocation.endsWith(
-      `https://github.com/BASIC-BIT/quality-ratchet/blob/${revision}/${skill}`,
-    ),
-  );
-  const source = readFileSync(
-    new URL("../" + skill, import.meta.url),
-    "utf8",
-  ).replaceAll("\r\n", "\n");
-  const blob = createHash("sha1")
-    .update(`blob ${Buffer.byteLength(source)}\0`)
-    .update(source)
-    .digest("hex");
-  assert.equal(
-    blob,
-    expectedBlob,
-    "Publish the edited skill and update the permalink and blob ID together",
-  );
+test("the refactor guide comes from the tool checkout used for the check", () => {
+  assert.ok(assetFiles(toolRoot).includes(skill));
+  assert.ok(skillLocation.includes("BASIC-BIT/quality-ratchet"));
+  assert.ok(skillLocation.includes(skill));
 });
 
 test("failure summary makes missing evidence explicit and escapes exactly once", () => {

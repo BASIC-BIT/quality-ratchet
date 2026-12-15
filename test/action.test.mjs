@@ -24,6 +24,7 @@ import {
 } from "../scripts/bootstrap-tool.mjs";
 import {
   assetFiles,
+  toolAssets,
   toolManifest,
   verifyInstalledTool,
 } from "../src/tool-manifest.mjs";
@@ -205,17 +206,7 @@ function fixture() {
       `node_modules/${name}/package.json`,
       JSON.stringify({ name, version: "0.0.0" }),
     );
-  for (const name of [
-    "src",
-    "scripts",
-    "bin",
-    "schema",
-    "package.json",
-    "package-lock.json",
-    ".nvmrc",
-    "LICENSE",
-    "NOTICE",
-  ])
+  for (const name of toolAssets)
     cpSync(join(toolRoot, name), join(source, name), { recursive: true });
   return { root, workspace, consumer, temp, source };
 }
@@ -269,6 +260,11 @@ test(
           assert.equal(manifest.scanners.eslint, "10.12.0");
           assert.equal(manifest.scanners.typescript, "6.0.3");
           assert.ok(manifest.assetHash && manifest.lockHash);
+          const guide = ".agents/skills/quality-refactor/SKILL.md";
+          assert.deepEqual(
+            readFileSync(join(root, guide)),
+            readFileSync(join(toolRoot, guide)),
+          );
           assert.ok(env.TMPDIR.startsWith(f.temp));
           assert.equal(env.TMP, env.TMPDIR);
           assert.equal(env.TEMP, env.TMPDIR);

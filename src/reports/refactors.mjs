@@ -10,7 +10,7 @@ import {
 } from "./review-sources.mjs";
 import {
   collectTestSource,
-  previewGroup,
+  renderCategory,
   testGroups,
 } from "./test-refactors.mjs";
 import { isExtreme, sizeTarget, skillLocation } from "../refactor-guidance.mjs";
@@ -104,18 +104,10 @@ export function renderRefactors(report) {
     skillLocation,
   ];
   for (const key of ["size", "complexity", "fixtures", "tests"]) {
-    const rows = report[key];
-    lines.push(key + " (" + rows.length + ")");
-    for (const row of rows.slice(0, 12)) {
-      lines.push(
-        JSON.stringify(
-          row.occurrences ? previewGroup(row, report.focus, 5) : row,
-        ),
-      );
-    }
+    lines.push(...renderCategory(key, report[key], report.focus, 5));
   }
   lines.push(
-    "Use --json for all ranges and any unparsed checks. Check behavior before combining similar tests.",
+    "Use --json for the full list of groups, ranges and unparsed checks. Check behavior before combining similar tests.",
   );
   return lines.join("\n");
 }

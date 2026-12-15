@@ -5,8 +5,10 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { supportsNodeVersion } from "./runtime.mjs";
+import { skillPath } from "./refactor-guidance.mjs";
 
 export const toolAssets = [
+  skillPath,
   "src",
   "bin",
   "schema",

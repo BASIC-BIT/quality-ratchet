@@ -226,6 +226,28 @@ test("a variant keeps repeated bodies and fixtures visible within one group", as
   assert.doesNotMatch(JSON.stringify(report), /private-|[a-f0-9]{64}/u);
 });
 
+test("the text preview shows both categories when many test groups match", async () => {
+  const { renderTestRefactors } =
+    await import("../src/reports/test-refactors.mjs");
+  const groups = (count, reason) =>
+    Array.from({ length: count }, (_, index) => ({
+      reason,
+      occurrences: [{ path: "test/a.ts", start: index + 1, end: index + 2 }],
+    }));
+  const text = renderTestRefactors({
+    commit: "abc",
+    files: 1,
+    coverage: {},
+    tests: groups(21, "identical-test-body"),
+    fixtures: groups(14, "same-fixture-shape"),
+  });
+  assert.match(text, /tests \(21, showing 12\)/u);
+  assert.match(text, /fixtures \(14, showing 12\)/u);
+  assert.equal(text.match(/identical-test-body/gu)?.length, 12);
+  assert.equal(text.match(/same-fixture-shape/gu)?.length, 12);
+  assert.match(text, /--json for all groups and ranges/u);
+});
+
 test("a preview without a local occurrence keeps its ranges and reports zero matches", async () => {
   const { previewGroup } = await import("../src/reports/test-refactors.mjs");
   const occurrences = [

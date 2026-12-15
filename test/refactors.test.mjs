@@ -348,12 +348,17 @@ test("a removed original needs an explicit, present replacement", () =>
     git(repo, "mv", "src/report.ts", renamed);
     commit(repo);
     assert.throws(() => verify(repo, base), /removed file/u);
+    assert.throws(
+      () => verifySplit({ repo, base, path: renamed }),
+      /committed regular file at the base.*"src\/renamed\.ts"/u,
+    );
     assert.equal(verify(repo, base, renamed).passed, false);
     write(repo, renamed, "\n");
     commit(repo);
     assert.equal(verify(repo, base, renamed).passed, true);
     for (const [path, error] of [
-      ["gone.ts", /committed regular file/u],
+      ["gone.ts", /committed regular file at HEAD.*"gone\.ts"/u],
+      ["old\nname.ts", /HEAD.*"old\\nname\.ts"/u],
       ["../outside.ts", /Invalid Git source path/u],
       ["src/report.ts", /once, excluding the original/u],
       [renamed, /once, excluding the original/u],

@@ -245,15 +245,27 @@ export function previewGroup(group, focus, limit) {
   };
 }
 
+export function renderCategory(key, rows, focus, rangeLimit) {
+  const visible = rows.slice(0, 12);
+  const suffix =
+    rows.length > visible.length ? ", showing " + visible.length : "";
+  return [
+    key + " (" + rows.length + suffix + ")",
+    ...visible.map((row) =>
+      JSON.stringify(
+        row.occurrences ? previewGroup(row, focus, rangeLimit) : row,
+      ),
+    ),
+  ];
+}
+
 export function renderTestRefactors(report) {
-  const groups = [...report.tests, ...report.fixtures];
   return [
     `Test refactor candidates at ${report.commit} (informational)`,
     ...renderCoverage(report),
     `Read ${report.files} files. Found ${report.tests.length} test groups and ${report.fixtures.length} fixture groups.`,
-    ...groups
-      .slice(0, 20)
-      .map((group) => JSON.stringify(previewGroup(group, report.focus, 6))),
-    "Use --json for all ranges. Review behavior before consolidating.",
+    ...renderCategory("tests", report.tests, report.focus, 6),
+    ...renderCategory("fixtures", report.fixtures, report.focus, 6),
+    "Use --json for all groups and ranges. Review behavior before consolidating.",
   ].join("\n");
 }
