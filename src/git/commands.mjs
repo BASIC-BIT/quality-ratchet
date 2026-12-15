@@ -1,5 +1,7 @@
 import { realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+export const gitOutputLimit = 64 * 1024 * 1024;
+
 export class SetupError extends Error {
   constructor(message, options) {
     super(message, options);
@@ -7,7 +9,7 @@ export class SetupError extends Error {
     this.exitCode = 2;
   }
 }
-// Only a source parse failure can leave useful partial results in an inventory.
+// A source parse failure can leave useful partial results in an inventory.
 // It is still an operational error for the scanners and the strict check.
 export class SourceParseError extends SetupError {}
 
@@ -94,7 +96,7 @@ function runGit(repo, args, options, eolData = false) {
       {
         cwd: repo,
         encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
+        maxBuffer: gitOutputLimit,
         timeout: 180_000,
         stdio: ["pipe", "pipe", "pipe"],
         ...options,

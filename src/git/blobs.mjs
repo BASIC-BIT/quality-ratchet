@@ -1,4 +1,4 @@
-import { git, SetupError } from "./commands.mjs";
+import { git, gitOutputLimit, SetupError } from "./commands.mjs";
 
 // Leave headroom below Git's 64 MiB output limit for batch headers.
 const batchBytes = 16 * 1024 * 1024;
@@ -52,7 +52,7 @@ export function parseBlobBatch(entries, output) {
   return blobs;
 }
 
-/** Preserve requested order and exact bytes while bounding each batch's memory. */
+/** Yield exact bytes in order, or null for a known blob larger than the Git output limit. */
 export function* readGitBlobs(repo, hashes) {
   if (hashes.length === 0) return;
   let batch = [],
@@ -64,7 +64,9 @@ export function* readGitBlobs(repo, hashes) {
       batch = [];
       size = 0;
     }
-    if (cost > batchBytes) {
+    if (entry.size > gitOutputLimit) {
+      yield null;
+    } else if (cost > batchBytes) {
       // Keep the existing per-object limit for large individual files.
       yield git(repo, ["cat-file", "blob", entry.hash], { encoding: null });
     } else {

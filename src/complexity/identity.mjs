@@ -289,7 +289,8 @@ function sourceLabel(filePath, cwd) {
 
 // Internal parser exceptions can also be fatal. Only a located syntax
 // diagnostic identifies a file the combined inventory can report separately.
-function parserFailure({ ruleId, line, column }, label) {
+function parserFailure(diagnostic, label) {
+  const { ruleId, line, column } = diagnostic;
   if (
     ruleId !== null ||
     !Number.isSafeInteger(line) ||
@@ -299,8 +300,11 @@ function parserFailure({ ruleId, line, column }, label) {
   )
     return new SetupError(
       label + ": ESLint failed without a usable syntax diagnostic",
+      { cause: diagnostic },
     );
-  return new SourceParseError(`${label}:${line}: Parsing error`);
+  return new SourceParseError(`${label}:${line}: Parsing error`, {
+    cause: diagnostic,
+  });
 }
 
 export async function lintSource(linter, text, filePath) {
@@ -314,7 +318,10 @@ export async function lintSource(linter, text, filePath) {
   const ignored = result.messages.find(
     (m) => m.ruleId === null && /ignored/i.test(m.message),
   );
-  if (ignored) throw new SetupError(`${label}: ESLint ignored this file`);
+  if (ignored)
+    throw new SetupError(`${label}: ESLint ignored this file`, {
+      cause: ignored,
+    });
   const lines = text.split(/\r\n|\r|\n/u);
   for (const m of result.messages) {
     if (

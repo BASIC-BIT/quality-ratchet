@@ -1,9 +1,11 @@
 import { effectiveCheck, matchesScope } from "../config/resolve.mjs";
 import { loadPolicySelection } from "../git/comparison.mjs";
-import { resolveCommit, SetupError } from "../git/commands.mjs";
+import { gitOutputLimit, resolveCommit, SetupError } from "../git/commands.mjs";
 import { assertRepository, sourcePath, treeEntries } from "../git/paths.mjs";
 import { readGitBlobs } from "../git/blobs.mjs";
 import { comparePaths, isTestSourcePath } from "./scope.mjs";
+
+const blobLimit = `${gitOutputLimit / (1024 * 1024)} MiB`;
 
 function selected(policy, gate, path) {
   if (!matchesScope(policy, gate, path)) return null;
@@ -24,7 +26,8 @@ function planFile(policy, entry, testsOnly) {
 
 function sourceText(blobs, { path, hash }) {
   try {
-    return blobs.next().value.toString("utf8");
+    const { value } = blobs.next();
+    return value === null ? null : value.toString("utf8");
   } catch (cause) {
     if (!(cause instanceof SetupError)) throw cause;
     // The reader may fail on a whole batch. Name its start without blaming a specific file.
@@ -39,13 +42,30 @@ function sourceText(blobs, { path, hash }) {
   }
 }
 
-export function* readSources(repo, entries) {
+function recordOversized(entry, focus, unparsed) {
+  const { path } = entry;
+  const skip = (check) =>
+    unparsed.push({ path, check, reason: "oversized-blob" });
+  if (entry.structural) skip("test-structure");
+  if (focus && path !== focus) return;
+  if (entry.size) skip("file-size");
+  if (entry.complexity) skip("complexity");
+}
+
+export function* readSources(repo, entries, { focus, unparsed } = {}) {
   const blobs = readGitBlobs(
     repo,
     entries.map((entry) => entry.hash),
   );
-  for (const entry of entries)
-    yield { ...entry, text: sourceText(blobs, entry) };
+  for (const entry of entries) {
+    const text = sourceText(blobs, entry);
+    if (text !== null) yield { ...entry, text };
+    else if (unparsed) recordOversized(entry, focus, unparsed);
+    else
+      throw new SetupError(
+        `Committed source ${JSON.stringify(entry.path)} exceeds the ${blobLimit} read limit.`,
+      );
+  }
 }
 
 // A test focus still reads every eligible partner, but size and complexity
@@ -65,7 +85,15 @@ function reviewScope({ checks }, entries, target, testsOnly) {
   };
 }
 
-export function reviewMetadata({ commit, focus, files, scope }, unparsed) {
+function incompleteReason(first) {
+  if (first.reason === "oversized-blob")
+    return `Source exceeds the ${blobLimit} read limit at `;
+  return first.check === "test-structure"
+    ? "Cannot parse test source "
+    : "Cannot measure complexity for ";
+}
+
+export function reviewMetadata({ commit, focus, files, scope, unparsed }) {
   const coverage = {};
   for (const [check, plan] of Object.entries(scope)) {
     const missing = unparsed.filter((item) => item.check === check).length;
@@ -74,10 +102,7 @@ export function reviewMetadata({ commit, focus, files, scope }, unparsed) {
   const metadata = { commit, focus, files, coverage };
   if (!unparsed.length) return metadata;
   const first = unparsed[0];
-  const reason =
-    first.check === "test-structure"
-      ? "Cannot parse test source "
-      : "Cannot measure complexity for ";
+  const reason = incompleteReason(first);
   return {
     ...metadata,
     error: "Incomplete inventory. " + reason + JSON.stringify(first.path) + ".",
@@ -126,12 +151,14 @@ export function reviewSources(directory, focus, testsOnly = false) {
         (entry) => entry === target || (target.structural && entry.structural),
       )
     : all;
+  const unparsed = [];
   return {
     repo,
     commit,
     focus: path,
     files: entries.length,
     scope: reviewScope(active, entries, target, testsOnly),
-    sources: readSources(repo, entries),
+    unparsed,
+    sources: readSources(repo, entries, { focus: path, unparsed }),
   };
 }

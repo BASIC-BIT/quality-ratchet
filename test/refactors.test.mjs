@@ -536,6 +536,45 @@ test("the combined inventory marks three identical test bodies for dedicated rev
     assert.doesNotMatch(JSON.stringify(report), /private-data/u);
   }));
 
+test("an oversized blob leaves other measurements intact but cannot pass a split", () =>
+  withRepo((repo) => {
+    const focus = "test/a.test.ts";
+    const path = "test/b.test.ts";
+    write(repo, focus, setup(1) + "\n" + branchy(15));
+    write(repo, path, Buffer.alloc(64 * 1024 * 1024 + 1, 32));
+    write(repo, "test/c.test.ts", setup(2) + "\n".repeat(1000));
+    const base = commit(repo);
+    const skipped = { path, check: "test-structure", reason: "oversized-blob" };
+    const result = run(repo);
+    assert.equal(result.status, 2);
+    assert.equal(result.strictExitCode, 2);
+    assert.match(result.error, /64 MiB/u);
+    assert.deepEqual(result.unparsed, [
+      skipped,
+      { ...skipped, check: "file-size" },
+      { ...skipped, check: "complexity" },
+    ]);
+    for (const coverage of Object.values(result.coverage)) {
+      assert.equal(coverage.measuredFiles, coverage.eligibleFiles - 1);
+    }
+    assert.equal(result.size[0].path, "test/c.test.ts");
+    assert.equal(result.complexity[0].path, focus);
+    assert.equal(result.fixtures[0].files, 2);
+    const focused = run(repo, "--path", focus);
+    assert.equal(focused.status, 2);
+    assert.deepEqual(focused.unparsed, [skipped]);
+    assert.equal(focused.coverage["file-size"].measuredFiles, 1);
+    assert.equal(focused.coverage.complexity.measuredFiles, 1);
+    const tests = runJson(repo, "report-test-refactors");
+    assert.equal(tests.status, 2);
+    assert.deepEqual(tests.unparsed, [skipped]);
+    assert.equal(tests.coverage["test-structure"].measuredFiles, 2);
+    assert.deepEqual(tests.fixtures, result.fixtures);
+    write(repo, path, "export {};\n");
+    commit(repo);
+    assert.throws(() => verifySplit({ repo, base, path }), /64 MiB/u);
+  }));
+
 test("a failed committed read identifies the source batch and stays fatal", () =>
   withRepo(async (repo) => {
     const { readSources } = await import("../src/reports/review-sources.mjs");

@@ -70,7 +70,7 @@ export async function reportRefactors(directory, focus) {
   const groups = testGroups();
   const size = [],
     complexity = [];
-  const unparsed = [];
+  const { unparsed } = review;
   let linter;
   for (const entry of review.sources) {
     if (entry.structural) collectTestSource(groups, entry, unparsed);
@@ -89,7 +89,7 @@ export async function reportRefactors(directory, focus) {
   return {
     schemaVersion: 1,
     command: "report-refactors",
-    ...reviewMetadata(review, unparsed),
+    ...reviewMetadata(review),
     size: size.sort((a, b) => b.lines - a.lines),
     complexity: complexity.sort((a, b) => rank(b) - rank(a)),
     ...groups.finish(review.focus),

@@ -1,3 +1,4 @@
+// Generic diagnostic classification adapted from Perkcord. See docs/provenance.md.
 import { matchesScope } from "../config/resolve.mjs";
 import { isTestSourcePath } from "../source-paths.mjs";
 export { isTestPath, isTestSourcePath } from "../source-paths.mjs";

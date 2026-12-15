@@ -214,13 +214,13 @@ export function collectTestSource(groups, { path, text }, unparsed) {
 export function reportTestRefactors(directory, focus) {
   const review = reviewSources(directory, focus, true);
   const groups = testGroups();
-  const unparsed = [];
+  const { unparsed } = review;
   for (const entry of review.sources)
     collectTestSource(groups, entry, unparsed);
   return {
     schemaVersion: 1,
     command: "report-test-refactors",
-    ...reviewMetadata(review, unparsed),
+    ...reviewMetadata(review),
     ...groups.finish(review.focus),
   };
 }

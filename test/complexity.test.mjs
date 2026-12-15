@@ -593,6 +593,9 @@ test("lint and metric errors report only the relative source label", async () =>
       {
         name: "SetupError",
         message: `"src/work.ts": ${description}`,
+        ...(description === "ESLint ignored this file" && {
+          cause: messages[0],
+        }),
         exitCode: 2,
       },
     );
@@ -643,7 +646,9 @@ test("only located parser diagnostics are recoverable source errors", async () =
         !(error instanceof SourceParseError) &&
         error.message.includes("src/bad.ts") &&
         !error.message.includes("private-checkout") &&
-        !error.message.includes("private parser detail"),
+        !error.message.includes("private parser detail") &&
+        error.cause?.message === "private parser detail" &&
+        !JSON.stringify(error).includes("private parser detail"),
     );
   }
 });
