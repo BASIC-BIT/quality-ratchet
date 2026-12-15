@@ -1,11 +1,33 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { skillPath } from "../src/refactor-guidance.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderRefactors } from "../src/reports/refactors.mjs";
 import { verifySplit } from "../src/reports/verify-split.mjs";
 import { parseArgs } from "../src/cli.mjs";
 import { commit, git, toolRoot, withRepo, write } from "./helpers/repo.mjs";
+
+test("the packaged refactor guide gives runnable examples for all three commands", () => {
+  const guide = readFileSync(join(toolRoot, skillPath), "utf8");
+  const commands = Array.from(
+    guide.matchAll(/^node bin\/quality-ratchet\.mjs (.+)$/gmu),
+    ([, args]) => parseArgs(args.split(/\s+/u)),
+  );
+  assert.deepEqual(
+    commands.map((entry) => entry.command),
+    ["report-refactors", "report-test-refactors", "verify-split"],
+  );
+  for (const entry of commands) assert.equal(entry.repo, "/path/to/app");
+  const split = commands.at(-1);
+  assert.equal(split.base, "TRIGGER_SHA");
+  assert.equal(split.path, "src/report.ts");
+  assert.deepEqual(split.destinations, [
+    "src/periods.ts",
+    "test/periods.test.ts",
+  ]);
+});
 
 function runCommand(repo, command, ...args) {
   const result = spawnSync(

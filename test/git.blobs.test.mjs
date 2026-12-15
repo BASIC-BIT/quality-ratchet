@@ -5,7 +5,7 @@ import {
   parseBlobMetadata,
   readGitBlobs,
 } from "../src/git/blobs.mjs";
-import { SetupError } from "../src/git/commands.mjs";
+import { gitOutputLimit, SetupError } from "../src/git/commands.mjs";
 import { git, write, commit, withRepo } from "./helpers/repo.mjs";
 
 const hash = (repo, file) => git(repo, "rev-parse", `HEAD:${file}`);
@@ -67,6 +67,16 @@ test("a malformed second blob invalidates the entire batch", () => {
     message: "Unexpected Git blob batch bytes",
   });
 });
+
+test("a committed blob at exactly 64 MiB is readable byte for byte", () =>
+  withRepo((repo) => {
+    assert.equal(gitOutputLimit, 64 * 1024 * 1024);
+    const bytes = Buffer.alloc(gitOutputLimit, 65);
+    write(repo, "boundary.bin", bytes);
+    commit(repo);
+    const [actual] = readGitBlobs(repo, [hash(repo, "boundary.bin")]);
+    assert.ok(bytes.equals(actual));
+  }));
 
 test("batch splitting and the large-object path retain every requested byte", () =>
   withRepo((repo) => {

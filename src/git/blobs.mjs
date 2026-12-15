@@ -67,8 +67,14 @@ export function* readGitBlobs(repo, hashes) {
     if (entry.size > gitOutputLimit) {
       yield null;
     } else if (cost > batchBytes) {
-      // Keep the existing per-object limit for large individual files.
-      yield git(repo, ["cat-file", "blob", entry.hash], { encoding: null });
+      // A blob exactly at the limit still fits even if the runtime stops at equality.
+      const bytes = git(repo, ["cat-file", "blob", entry.hash], {
+        encoding: null,
+        maxBuffer: entry.size + 1,
+      });
+      if (bytes.length !== entry.size)
+        throw new SetupError("Invalid Git blob length");
+      yield bytes;
     } else {
       batch.push(entry);
       size += cost;
