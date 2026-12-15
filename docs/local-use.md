@@ -94,7 +94,7 @@ node bin/quality-ratchet.mjs verify-split --repo /path/to/app \
 
 Replace `TRIGGER_SHA` with the saved commit ID. The command reads that exact commit and committed HEAD. It uses the triggering commit's file-size policy. A new file that grew too large in an intermediate commit can use that commit as the trigger. For work that never reached a commit, record the measured sizes during review.
 
-The original path counts automatically when it still exists. A removed original requires a named replacement. The command checks only those paths, so review the diff for missing destinations. Use repository-relative paths and `--destination=-file.ts` for names starting with a dash.
+The trigger must be in scope for the file-size check. Explicitly named destinations count even if the routine scan excludes them, such as a shared fixture. Each path must point to a committed regular file. The original path counts automatically when it still exists. A removed original requires a named replacement. The command checks only those paths, so review the diff for missing destinations. Use repository-relative paths and `--destination=-file.ts` for names starting with a dash.
 
 Exit 0 means each checked file has fewer than 800 physical lines. Exit 1 means at least one is still too large. Exit 2 means the verification could not run, for example because the original did not meet the 1,000-line trigger or a destination is missing. For a custom cap, follow the consumer's own guidance. Run the normal quality check as well to cover stricter limits and other checks.
 

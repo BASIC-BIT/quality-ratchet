@@ -12,15 +12,19 @@ import { matchesScope, effectiveCheck } from "../config/resolve.mjs";
 import { sizeTarget } from "../refactor-guidance.mjs";
 import { physicalLines } from "../scanners/file-size.mjs";
 
-function checkedBlob(entry, policy) {
+function regularBlob(entry) {
   if (!entry || entry.type !== "blob" || entry.mode === "120000")
     throw new SetupError(
       "Expected a committed regular file for each split path",
     );
+  return entry.hash;
+}
+
+function triggerCheck(entry, policy) {
   const check = effectiveCheck(policy, "file-size", entry.path);
   if (check.mode === "off" || !matchesScope(policy, "file-size", entry.path))
     throw new SetupError("Split path is outside the enabled file-size scope");
-  return entry.hash;
+  return check;
 }
 
 function identifyOutputs(repo, commit, path, others) {
@@ -52,8 +56,8 @@ export function verifySplit(options) {
     currentTree: base,
   });
   const original = treeEntries(repo, base).find((entry) => entry.path === path);
-  const hash = checkedBlob(original, active);
-  const { maxLines } = effectiveCheck(active, "file-size", path).thresholds;
+  const hash = regularBlob(original);
+  const { maxLines } = triggerCheck(original, active).thresholds;
   const targetBelow = sizeTarget(maxLines);
   const outputs = identifyOutputs(
     repo,
@@ -61,10 +65,7 @@ export function verifySplit(options) {
     path,
     options.destinations ?? [],
   );
-  const blobs = readGitBlobs(repo, [
-    hash,
-    ...outputs.map((entry) => checkedBlob(entry, active)),
-  ]);
+  const blobs = readGitBlobs(repo, [hash, ...outputs.map(regularBlob)]);
   const count = () => physicalLines(blobs.next().value.toString("utf8"));
   const lines = count();
   if (!targetBelow || lines < maxLines)

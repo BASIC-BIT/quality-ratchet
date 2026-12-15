@@ -15,17 +15,23 @@ function literalType(node) {
   return null;
 }
 
+// Preserve the whole key expression, including assertions and parentheses.
+function keepLiterals(parent, child) {
+  return (
+    ts.isComputedPropertyName(parent) ||
+    ts.isLiteralTypeNode(parent) ||
+    (ts.isElementAccessExpression(parent) &&
+      parent.argumentExpression === child) ||
+    parent.propertyName === child ||
+    (parent.name === child && literalType(child) !== null)
+  );
+}
+
 function fingerprint(node, source, normalize) {
   const hash = createHash("sha256");
-  function visit(child) {
-    const type = normalize && literalType(child);
-    const isKey =
-      child.parent?.name === child ||
-      (ts.isElementAccessExpression(child.parent ?? child) &&
-        child.parent?.argumentExpression === child) ||
-      ts.isComputedPropertyName(child.parent ?? child) ||
-      ts.isLiteralTypeNode(child.parent ?? child);
-    if (type && !isKey) {
+  function visit(child, exact) {
+    const type = !exact && literalType(child);
+    if (type) {
       hash.update(JSON.stringify(["literal", type]));
       return;
     }
@@ -40,9 +46,10 @@ function fingerprint(node, source, normalize) {
           : [child.kind, child.getText(source)],
       ),
     );
-    for (const part of children) visit(part);
+    for (const part of children)
+      visit(part, exact || keepLiterals(child, part));
   }
-  visit(node);
+  visit(node, !normalize);
   return hash.digest("hex");
 }
 

@@ -294,3 +294,34 @@ test("the trigger must be an eligible committed file at the standard cap", () =>
       /Unsupported option/u,
     );
   }));
+
+test("explicit fixtures count toward a split even when excluded from routine checks", () =>
+  withRepo((repo) => {
+    const path = "test/fixtures/rows.ts";
+    write(
+      repo,
+      "quality-ratchet.json",
+      JSON.stringify({
+        schemaVersion: 1,
+        scope: { exclude: ["test/fixtures/**"] },
+      }),
+    );
+    write(repo, "src/report.ts", "\n".repeat(1000));
+    write(repo, path, "\n".repeat(1000));
+    const base = commit(repo);
+    write(repo, "src/report.ts", "export {};\n");
+    write(repo, path, "\n".repeat(800));
+    commit(repo);
+    assert.throws(
+      () => verifySplit({ repo, base, path }),
+      /outside the enabled file-size scope/u,
+    );
+    assert.deepEqual(verify(repo, base, path).destinations.at(-1), {
+      path,
+      lines: 800,
+      passed: false,
+    });
+    write(repo, path, "\n".repeat(799));
+    commit(repo);
+    assert.equal(verify(repo, base, path).passed, true);
+  }));

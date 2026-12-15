@@ -125,3 +125,35 @@ test("element keys distinguish test bodies but ordinary literal values can vary"
       [[1, 15]],
     );
   }));
+
+test("destructuring, computed keys and wrapped access preserve the key, not the value", () =>
+  withRepo((repo) => {
+    const variants = [
+      (key) => 'const { "' + key + '": increment } = record;',
+      (key) => 'const increment = record[("' + key + '" as const)];',
+      (key) => 'const increment = Object.values({ [("' + key + '")]: 1 })[0];',
+    ];
+    const cases = variants.flatMap((line) =>
+      [
+        ["name", 2],
+        ["id", 2],
+        ["name", 3],
+      ].map(([key, value]) =>
+        scenario(key + value, value).replace("const increment = 1;", line(key)),
+      ),
+    );
+    write(repo, "test/keys.test.ts", cases.join("\n"));
+    commit(repo);
+    const result = cli(repo);
+    assert.equal(result.status, 0, result.stdout);
+    assert.deepEqual(
+      JSON.parse(result.stdout).tests.map((group) =>
+        group.occurrences.map((o) => o.start),
+      ),
+      [
+        [1, 15],
+        [22, 36],
+        [43, 57],
+      ],
+    );
+  }));

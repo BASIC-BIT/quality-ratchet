@@ -78,6 +78,8 @@ export function writeGitBlobs(repo, files) {
   function flush() {
     if (!batch.length) return;
     const output = git(repo, [
+      // The absolute snapshot prefix can push a valid checkout path past MAX_PATH.
+      ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
       "hash-object",
       "--no-filters",
       "-w",

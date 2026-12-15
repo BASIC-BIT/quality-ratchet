@@ -55,3 +55,14 @@ test("only elected CRLF paths are projected and neither raw input changes", () =
         assert.deepEqual(readFileSync(join(source, name)), bytes);
     }),
   ));
+
+test("snapshot paths can exceed the legacy Windows path limit", () =>
+  withRepo((repo) =>
+    withRepo((source) => {
+      const name = "nested folder/".repeat(20) + "test.ts";
+      const path = join(source, name);
+      write(source, name, "long path\r\n");
+      const [id] = writeGitBlobs(repo, [path]);
+      assert.equal(git(repo, "cat-file", "blob", id), "long path");
+    }),
+  ));
