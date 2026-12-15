@@ -7,7 +7,7 @@ import { runQuality, runScanner, diagnosticRecord } from "./runner.mjs";
 import { coverageFor, scanContext } from "./report.mjs";
 import { collectTestSourceInventory } from "./reports/test-size.mjs";
 import { summarizeTestDebt } from "./reports/test-debt.mjs";
-import { refactorGuidance } from "./refactor-guidance.mjs";
+import { refactorInstructions } from "./refactor-guidance.mjs";
 import { toolManifest } from "./tool-manifest.mjs";
 import { supportsNodeVersion } from "./runtime.mjs";
 const toolRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -70,12 +70,11 @@ function renderScanners(report) {
     `Enabled files: ${report.coverage.enabledFiles}; blocking coverage: ${report.coverage.blockingFiles}`,
   ];
   if (report.coverage.error) lines.push(report.coverage.error);
+  lines.push(...refactorInstructions(report.scanners));
   for (const scan of report.scanners) {
     lines.push(
       `${scan.name}: ${scan.state}${scan.error ? ` (${scan.error})` : ""}`,
     );
-    const guidance = refactorGuidance(scan);
-    if (guidance) lines.push(guidance);
     lines.push(
       ...(scan.report?.findings ?? [])
         .slice(0, 30)

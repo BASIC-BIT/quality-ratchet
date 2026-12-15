@@ -137,10 +137,14 @@ test("focused structural review preserves cross-file partners and reports substa
   }));
 
 test("dedicated review guidance is specific to the failing gate", async () => {
-  const { refactorGuidance, isExtreme } =
+  const { refactorGuidance, refactorInstructions, isExtreme } =
     await import("../src/refactor-guidance.mjs");
   const hint = (name, row, mode = "ratchet") =>
     refactorGuidance({ name, report: { findings: [{ ...row, mode }] } });
+  assert.deepEqual(
+    refactorInstructions([{ name: "complexity", report: { findings: [] } }]),
+    [],
+  );
   assert.equal(isExtreme({ cyclomatic: 50, cognitive: 15 }), false);
   assert.match(
     hint("complexity", { cyclomatic: 12, cognitive: 51 }),
@@ -271,7 +275,10 @@ test("the trigger must be an eligible committed file at the standard cap", () =>
   withRepo((repo) => {
     write(repo, "src/report.ts", "\n".repeat(999));
     const small = commit(repo);
-    assert.throws(() => verify(repo, small), /standard 1,000-line cap/u);
+    assert.throws(
+      () => verify(repo, small),
+      /999 physical lines.*1,000-line cap/u,
+    );
     write(repo, "src/report.ts", "\n".repeat(1001));
     write(
       repo,
@@ -290,7 +297,9 @@ test("the trigger must be an eligible committed file at the standard cap", () =>
     const custom = commit(repo);
     write(repo, "quality-ratchet.json", JSON.stringify({ schemaVersion: 1 }));
     const trigger = commit(repo);
-    assert.throws(() => verify(repo, custom), /standard 1,000-line cap/u);
+    const unsupported = split(repo, custom);
+    assert.equal(unsupported.status, 2);
+    assert.match(unsupported.error, /only the standard 1,000-line cap.*750/u);
     assert.equal(verify(repo, trigger).passed, false);
     const usage = runJson(repo, "verify-split", "--path", "src/report.ts");
     assert.equal(usage.status, 2);

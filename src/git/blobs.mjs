@@ -2,10 +2,9 @@ import { git, SetupError } from "./commands.mjs";
 
 // Leave headroom below Git's 64 MiB output limit for batch headers.
 const batchBytes = 16 * 1024 * 1024;
-const fullHash = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 
 function blobInfo(repo, hashes) {
-  if (hashes.some((hash) => !fullHash.test(hash)))
+  if (hashes.some((hash) => !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(hash)))
     throw new SetupError("Expected full Git blob hashes");
   const lines = git(repo, ["cat-file", "--batch-check"], {
     input: hashes.join("\n") + "\n",
@@ -67,38 +66,4 @@ export function* readGitBlobs(repo, hashes) {
     }
   }
   if (batch.length) yield* readBatch(repo, batch);
-}
-
-/** Hash raw files from the isolated snapshot. Use argv so even newlines are
- * literal, and bound every batch for Windows. Git returns IDs in input order. */
-export function writeGitBlobs(repo, files) {
-  const hashes = [];
-  let batch = [],
-    bytes = 0;
-  function flush() {
-    if (!batch.length) return;
-    const output = git(repo, [
-      // The absolute snapshot prefix can push a valid checkout path past MAX_PATH.
-      ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
-      "hash-object",
-      "--no-filters",
-      "-w",
-      "--",
-      ...batch,
-    ]);
-    const ids = output.trimEnd().split("\n");
-    if (ids.length !== batch.length || ids.some((id) => !fullHash.test(id)))
-      throw new SetupError("Invalid snapshot blob hashes");
-    hashes.push(...ids);
-    batch = [];
-    bytes = 0;
-  }
-  for (const file of files) {
-    const size = Buffer.byteLength(file) + 3;
-    if (bytes + size > 8192) flush();
-    batch.push(file);
-    bytes += size;
-  }
-  flush();
-  return hashes;
 }

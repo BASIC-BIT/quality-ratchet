@@ -5,7 +5,7 @@ import { SourceParseError } from "../git/commands.mjs";
 import { physicalLines } from "../scanners/file-size.mjs";
 import { reviewSources } from "./review-sources.mjs";
 import { testGroups } from "./test-refactors.mjs";
-import { isExtreme, sizeTarget } from "../refactor-guidance.mjs";
+import { isExtreme, sizeTarget, skillLocation } from "../refactor-guidance.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const rank = (row) => Math.max(row.cyclomatic, row.cognitive);
@@ -101,9 +101,8 @@ export async function reportRefactors(directory, focus) {
 export function renderRefactors(report) {
   const lines = [
     "Refactor candidates at " + report.commit + " (informational)",
-    "Read " +
-      report.files +
-      " committed files. Use the quality-refactor skill for dedicated findings.",
+    "Read " + report.files + " committed files.",
+    skillLocation,
   ];
   if (report.unparsed) {
     lines.unshift(report.error);

@@ -59,6 +59,12 @@ export function verifySplit(options) {
   const hash = regularBlob(original);
   const { maxLines } = triggerCheck(original, active).thresholds;
   const targetBelow = sizeTarget(maxLines);
+  if (!targetBelow)
+    throw new SetupError(
+      "verify-split supports only the standard 1,000-line cap. This path uses a cap of " +
+        maxLines +
+        " lines.",
+    );
   const outputs = identifyOutputs(
     repo,
     commit,
@@ -68,9 +74,11 @@ export function verifySplit(options) {
   const blobs = readGitBlobs(repo, [hash, ...outputs.map(regularBlob)]);
   const count = () => physicalLines(blobs.next().value.toString("utf8"));
   const lines = count();
-  if (!targetBelow || lines < maxLines)
+  if (lines < maxLines)
     throw new SetupError(
-      "Expected an original file at or above the standard 1,000-line cap",
+      "The original file has " +
+        lines +
+        " physical lines, below the standard 1,000-line cap.",
     );
   const destinations = outputs.map((entry) => {
     const measured = count();

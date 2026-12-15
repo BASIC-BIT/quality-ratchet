@@ -5,6 +5,14 @@ export const sizeTarget = (cap) => (cap === 1000 ? 800 : undefined);
 export const isExtreme = ({ cyclomatic, cognitive }) =>
   Math.max(cyclomatic, cognitive) > 50;
 
+export const skillLocation =
+  "See .agents/skills/quality-refactor/SKILL.md in the BASIC-BIT/quality-ratchet checkout.";
+
+export function refactorInstructions(scanners) {
+  const hints = scanners.map(refactorGuidance).filter(Boolean);
+  return hints.length ? [...hints, skillLocation] : [];
+}
+
 export function refactorGuidance(scan) {
   const blocking = (scan.report?.findings ?? []).filter(
     (row) => row.mode === "ratchet",
@@ -14,17 +22,17 @@ export function refactorGuidance(scan) {
     scan.name === "file-size" &&
     blocking.some((row) => sizeTarget(row.thresholds.maxLines))
   )
-    return "For a blocking 1,000-line finding, use the quality-refactor skill to bring the original and split files below 800 lines.";
+    return "For a blocking 1,000-line finding, bring the original and split files below 800 lines.";
   if (scan.name === "complexity")
     return blocking.some(isExtreme)
-      ? "Use the quality-refactor skill for a dedicated pass on the extreme function, even in a short file. Bring both scores within their configured limits."
-      : "Use the quality-refactor skill to bring both complexity scores within their configured limits.";
+      ? "Give functions scoring above 50 a dedicated pass, even in a short file. Bring both scores within their configured limits."
+      : "Bring both complexity scores within their configured limits.";
   if (
     scan.name === "duplication" &&
     blocking.some(({ a, b }) =>
       [a, b].some((path) => path && isTestSourcePath(path)),
     )
   )
-    return "Use report-refactors and the quality-refactor skill to review related test cases and repeated setup before extracting fixtures.";
+    return "Review related cases and repeated setup before extracting fixtures. From the tool checkout, run node bin/quality-ratchet.mjs report-refactors --repo /path/to/app.";
   return null;
 }

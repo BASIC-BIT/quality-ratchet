@@ -40,6 +40,12 @@ test("summary shows metrics and duplicate partners without source snippets", asy
     assert.match(text, /test\/two.ts/);
     assert.match(text, /cyclomatic/);
     assert.match(text, /tokens/);
+    const skill = ".agents/skills/quality-refactor/SKILL.md";
+    assert.equal(text.split(skill).length - 1, 1);
+    assert.ok(text.includes("BASIC-BIT/quality-ratchet"));
+    assert.ok(
+      text.includes("node bin/quality-ratchet.mjs report-refactors --repo"),
+    );
     assert.ok(!text.includes("export function"));
     assert.ok(!text.includes("<script>"));
     assert.ok(text.includes("&lt;script&gt; *literal* &amp;"));

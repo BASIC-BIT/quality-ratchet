@@ -1,6 +1,6 @@
 ## Unreleased refactor workflow
 
-The source branch adds `report-refactors`, `report-test-refactors`, `verify-split`, local and hosted refactor guidance, and batched Git reads and hashing. The [1.1.1 candidate](#111-candidate) predates these changes. Use a reviewed checkout containing the commands for [local analysis](local-use.md#refactor-inventory).
+The source branch adds `report-refactors`, `report-test-refactors`, `verify-split`, and local and hosted refactor guidance. The reports read committed Git blobs in batches. The [1.1.1 candidate](#111-candidate) predates these changes. Use a reviewed checkout containing the commands for [local analysis](local-use.md#refactor-inventory).
 
 Package metadata still reports 1.1.1 during development. Identify the actual source by commit and compare `tool-manifest --json` with the qualified assets. Version selection and qualification for this work remain separate release steps. Existing release pins keep their original behavior.
 
