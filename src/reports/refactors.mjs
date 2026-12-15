@@ -63,7 +63,7 @@ async function complexityFindings(
 
 export async function reportRefactors(directory, focus) {
   const review = reviewSources(directory, focus);
-  const groups = testGroups(true);
+  const groups = testGroups();
   const size = [],
     complexity = [];
   const unparsed = [];

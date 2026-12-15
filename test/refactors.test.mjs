@@ -131,11 +131,22 @@ test("focused structural review preserves cross-file partners and reports substa
     assert.equal(local.fixtures[0].occurrences.length, 3);
     assert.equal(local.fixtures[0].dedicated, true);
     assert.equal(local.fixtures[0].files, 1);
+    const standalone = runJson(repo, "report-test-refactors", "--path", path);
+    assert.equal(standalone.status, 0);
+    assert.deepEqual(standalone.fixtures, local.fixtures);
     write(repo, "test/b.test.ts", setup(5));
     commit(repo);
     const cross = run(repo, "--path", "test/b.test.ts");
     assert.equal(cross.fixtures[0].files, 2);
     assert.equal(cross.fixtures[0].occurrences.length, 4);
+    const partner = runJson(
+      repo,
+      "report-test-refactors",
+      "--path",
+      "test/b.test.ts",
+    );
+    assert.equal(partner.status, 0);
+    assert.deepEqual(partner.fixtures, cross.fixtures);
     assert.doesNotMatch(JSON.stringify(cross), /private-data|users|teams/);
   }));
 
@@ -488,6 +499,10 @@ test("the combined inventory marks three identical test bodies for dedicated rev
     assert.equal(report.tests[0].reason, "identical-test-body");
     assert.equal(report.tests[0].dedicated, true);
     assert.equal(report.tests[0].occurrences.length, 3);
+    const focused = runJson(repo, "report-test-refactors");
+    assert.equal(focused.status, 0);
+    assert.deepEqual(focused.tests, report.tests);
+    assert.deepEqual(focused.fixtures, report.fixtures);
     assert.doesNotMatch(JSON.stringify(report), /private-data/u);
   }));
 
@@ -515,7 +530,8 @@ test("documented text commands show refactor groups and split results without fi
     write(repo, path, "\n".repeat(799));
     write(repo, destination, "\n".repeat(800));
     write(repo, "test/a.test.ts", setup(1));
-    write(repo, "test/b.test.ts", setup(2));
+    const inputs = [1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8];
+    write(repo, "test/b.test.ts", inputs.map(setup).join("\n"));
     const head = commit(repo);
     for (const command of ["report-test-refactors", "report-refactors"]) {
       const { status, stdout } = runCommand(repo, command);
@@ -524,6 +540,15 @@ test("documented text commands show refactor groups and split results without fi
       assert.match(stdout, /test-structure.*2 of 2/u);
       assert.match(stdout, /same-fixture-shape/u);
       assert.match(stdout, /test\/b\.test\.ts/u);
+      const sample = JSON.parse(
+        stdout.split("\n").find((line) => line.includes('"occurrences":')),
+      );
+      assert.equal(sample.count, 12);
+      assert.equal(sample.occurrences[1].sameAs, 1);
+      assert.ok(sample.occurrences.length < sample.count);
+      for (const [i, row] of sample.occurrences.entries()) {
+        if (row.sameAs) assert.ok(row.sameAs > 0 && row.sameAs <= i);
+      }
       assert.doesNotMatch(stdout, /private-data/u);
     }
     const split = runCommand(

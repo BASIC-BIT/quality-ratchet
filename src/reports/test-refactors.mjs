@@ -154,27 +154,23 @@ function groupLocations(group, distinct) {
   });
 }
 
-function groupsFor(buckets, kind, path, includeLocal) {
+function groupsFor(buckets, kind, path) {
   return [...buckets.values()]
     .filter(
       (group) => !path || group.some((item) => item.location.path === path),
     )
     .flatMap((group) => {
-      const exactShapes = new Set(group.map((item) => item.exact)).size;
+      if (group.length < 2) return [];
       const files = new Set(group.map((item) => item.location.path)).size;
-      const substantial = group.length >= 3;
-      if (
-        kind === "test"
-          ? group.length < 2
-          : files < 2 && !(includeLocal && substantial)
-      )
-        return [];
+      const dedicated = group.length >= 3;
+      if (kind === "fixture" && files === 1 && !dedicated) return [];
+      const exactShapes = new Set(group.map((item) => item.exact)).size;
       const occurrences = groupLocations(group, exactShapes);
       return [
         {
           reason: groupReason(kind, exactShapes === 1),
           files,
-          ...(includeLocal && { dedicated: substantial }),
+          dedicated,
           occurrences,
         },
       ];
@@ -187,7 +183,7 @@ function groupsFor(buckets, kind, path, includeLocal) {
     );
 }
 
-export function testGroups(includeLocal = false) {
+export function testGroups() {
   const buckets = { test: new Map(), fixture: new Map() };
   return {
     add(path, text) {
@@ -199,8 +195,8 @@ export function testGroups(includeLocal = false) {
     },
     finish(focus) {
       return {
-        tests: groupsFor(buckets.test, "test", focus, includeLocal),
-        fixtures: groupsFor(buckets.fixture, "fixture", focus, includeLocal),
+        tests: groupsFor(buckets.test, "test", focus),
+        fixtures: groupsFor(buckets.fixture, "fixture", focus),
       };
     },
   };

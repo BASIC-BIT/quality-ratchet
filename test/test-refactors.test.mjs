@@ -72,6 +72,7 @@ test("groups test variants by suite and fixtures by usage, with range-only outpu
     assert.deepEqual(report.tests, [
       {
         reason: "same-test-body-shape",
+        dedicated: false,
         files: 1,
         occurrences: [
           { path, start: 1, end: 7 },
@@ -81,6 +82,7 @@ test("groups test variants by suite and fixtures by usage, with range-only outpu
     ]);
     assert.equal(report.fixtures.length, 1);
     assert.equal(report.fixtures[0].reason, "same-fixture-shape");
+    assert.equal(report.fixtures[0].dedicated, false);
     assert.deepEqual(
       report.fixtures[0].occurrences.map((entry) => entry.path),
       [path, "test/beta.test.ts"],
@@ -178,6 +180,7 @@ test("identical test bodies with different titles appear once in their own suite
     assert.deepEqual(tests, [
       {
         reason: "identical-test-body",
+        dedicated: true,
         files: 1,
         occurrences: [1, 8, 15].map((start) => ({
           path,
@@ -190,11 +193,12 @@ test("identical test bodies with different titles appear once in their own suite
 
 test("a variant keeps repeated bodies and fixtures visible within one group", async () => {
   const { testGroups } = await import("../src/reports/test-refactors.mjs");
-  const groups = testGroups(true);
-  const values = [2, 2, 3, 3, 2];
+  const groups = testGroups();
+  const values = [2, 2, 3, 3, 2, 4, 5, 6, 7, 7, 8, 7];
   const cases = values.map((v, i) => scenario("private-case-" + i, v));
   const fixtures = values.map((v) => fixture("insert", "private-value-" + v));
-  groups.add("test/mixed.test.ts", [...cases, ...fixtures].join("\n"));
+  const pair = [fixture("update", "one"), fixture("update", "two")];
+  groups.add("test/mixed.test.ts", [...cases, ...fixtures, ...pair].join("\n"));
   const report = groups.finish();
   assert.equal(report.tests.length, 1);
   assert.equal(report.fixtures.length, 1);
@@ -203,7 +207,20 @@ test("a variant keeps repeated bodies and fixtures visible within one group", as
   for (const group of [...report.tests, ...report.fixtures]) {
     assert.deepEqual(
       group.occurrences.map((row) => row.sameAs),
-      [undefined, 1, undefined, 3, 1],
+      [
+        undefined,
+        1,
+        undefined,
+        3,
+        1,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        9,
+        undefined,
+        9,
+      ],
     );
   }
   assert.doesNotMatch(JSON.stringify(report), /private-|[a-f0-9]{64}/u);
