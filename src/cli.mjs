@@ -193,7 +193,7 @@ async function runCommand(options) {
       await import("./reports/test-refactors.mjs");
     const report = reportTestRefactors(resolve(options.repo), options.path);
     printReport(options, report, renderTestRefactors);
-    return 0;
+    return report.strictExitCode ?? 0;
   }
   const comparison = resolveComparison({
     repo: resolve(options.repo),

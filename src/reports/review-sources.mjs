@@ -48,6 +48,57 @@ export function* readSources(repo, entries) {
     yield { ...entry, text: sourceText(blobs, entry) };
 }
 
+// A test focus still reads every eligible partner, but size and complexity
+// measure only the focus file. Overrides can re-enable a check that defaults to off.
+function reviewScope({ checks }, entries, target, testsOnly) {
+  const local = target ? [target] : entries;
+  const count = (check, files, field) => ({
+    defaultMode: check.mode,
+    eligibleFiles: files.filter((entry) => entry[field]).length,
+  });
+  return {
+    ...(!testsOnly && {
+      "file-size": count(checks.fileSize, local, "size"),
+      complexity: count(checks.complexity, local, "complexity"),
+    }),
+    "test-structure": count(checks.duplication, entries, "structural"),
+  };
+}
+
+export function reviewMetadata({ commit, focus, files, scope }, unparsed) {
+  const coverage = {};
+  for (const [check, plan] of Object.entries(scope)) {
+    const missing = unparsed.filter((item) => item.check === check).length;
+    coverage[check] = { ...plan, measuredFiles: plan.eligibleFiles - missing };
+  }
+  const metadata = { commit, focus, files, coverage };
+  if (!unparsed.length) return metadata;
+  const first = unparsed[0];
+  const reason =
+    first.check === "test-structure"
+      ? "Cannot parse test source "
+      : "Cannot measure complexity for ";
+  return {
+    ...metadata,
+    error: "Incomplete inventory. " + reason + JSON.stringify(first.path) + ".",
+    strictExitCode: 2,
+    unparsed,
+  };
+}
+
+export function renderCoverage({ coverage, unparsed, error }) {
+  const lines = Object.entries(coverage).map(
+    ([check, { measuredFiles, eligibleFiles, defaultMode }]) =>
+      `${check} measured ${measuredFiles} of ${eligibleFiles} eligible files (default mode ${defaultMode}).`,
+  );
+  if (unparsed) {
+    lines.unshift(error);
+    lines.push("Unparsed checks (" + unparsed.length + ")");
+    for (const row of unparsed.slice(0, 12)) lines.push(JSON.stringify(row));
+  }
+  return lines;
+}
+
 /** Pin source and policy to the same immutable commit. A test focus needs partners anywhere in scope. */
 export function reviewSources(directory, focus, testsOnly = false) {
   const repo = assertRepository(directory);
@@ -79,6 +130,7 @@ export function reviewSources(directory, focus, testsOnly = false) {
     commit,
     focus: path,
     files: entries.length,
+    scope: reviewScope(active, entries, target, testsOnly),
     sources: readSources(repo, entries),
   };
 }

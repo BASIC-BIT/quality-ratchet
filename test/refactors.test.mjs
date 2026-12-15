@@ -188,8 +188,58 @@ test("disabled gates skip parsing and do not create review work", () =>
     assert.equal(report.status, 0, report.error);
     assert.equal(report.commit, sha);
     assert.equal(report.files, 2);
+    const disabled = { defaultMode: "off", eligibleFiles: 0, measuredFiles: 0 };
+    assert.deepEqual(report.coverage, {
+      "file-size": {
+        defaultMode: "ratchet",
+        eligibleFiles: 2,
+        measuredFiles: 2,
+      },
+      complexity: disabled,
+      "test-structure": disabled,
+    });
+    assert.match(renderRefactors(report), /test-structure.*0 of 0.*off/u);
+    const tests = runJson(repo, "report-test-refactors");
+    assert.equal(tests.status, 0);
+    assert.deepEqual(tests.coverage, { "test-structure": disabled });
     for (const key of ["size", "complexity", "tests", "fixtures"])
       assert.deepEqual(report[key], []);
+  }));
+
+test("coverage counts effective overrides even when a check defaults to off", () =>
+  withRepo((repo) => {
+    write(
+      repo,
+      "quality-ratchet.json",
+      JSON.stringify({
+        schemaVersion: 1,
+        checks: {
+          complexity: { mode: "off", reason: "Only check selected files" },
+        },
+        overrides: [
+          {
+            files: ["src/checked.ts"],
+            reason: "Selected",
+            checks: { complexity: { mode: "ratchet" } },
+          },
+        ],
+      }),
+    );
+    write(repo, "src/checked.ts", branchy(16));
+    commit(repo);
+    const report = run(repo);
+    assert.equal(report.status, 0, report.error);
+    assert.deepEqual(report.coverage.complexity, {
+      defaultMode: "off",
+      eligibleFiles: 1,
+      measuredFiles: 1,
+    });
+    assert.equal(report.complexity.length, 1);
+    assert.deepEqual(report.coverage["test-structure"], {
+      defaultMode: "ratchet",
+      eligibleFiles: 0,
+      measuredFiles: 0,
+    });
   }));
 
 test("focus accepts a leading dash through --path= without weakening flag checks", () =>
@@ -372,6 +422,23 @@ test("an incomplete inventory retains measured results without echoing bad sourc
     assert.deepEqual(focused.unparsed, [
       { path: broken, check: "test-structure" },
     ]);
+    assert.deepEqual(focused.coverage, {
+      "file-size": {
+        defaultMode: "ratchet",
+        eligibleFiles: 1,
+        measuredFiles: 1,
+      },
+      complexity: {
+        defaultMode: "ratchet",
+        eligibleFiles: 1,
+        measuredFiles: 1,
+      },
+      "test-structure": {
+        defaultMode: "ratchet",
+        eligibleFiles: 3,
+        measuredFiles: 2,
+      },
+    });
     assert.deepEqual(focused.size, []);
     assert.deepEqual(focused.complexity, result.complexity);
     assert.deepEqual(focused.fixtures, result.fixtures);
@@ -379,6 +446,26 @@ test("an incomplete inventory retains measured results without echoing bad sourc
     assert.match(text, /incomplete/i);
     assert.ok(text.includes(broken));
     assert.doesNotMatch(text, /privateValue|private-data/u);
+    const report = runJson(repo, "report-test-refactors", "--path", focus);
+    assert.equal(report.status, 2);
+    assert.equal(report.strictExitCode, 2);
+    assert.deepEqual(report.unparsed, focused.unparsed);
+    assert.deepEqual(report.coverage, {
+      "test-structure": focused.coverage["test-structure"],
+    });
+    assert.deepEqual(
+      report.fixtures[0].occurrences,
+      focused.fixtures[0].occurrences,
+    );
+    const plain = runCommand(repo, "report-test-refactors", "--path", focus);
+    assert.equal(plain.status, 2);
+    assert.ok(plain.stdout.includes(broken));
+    assert.match(plain.stdout, /test-structure.*2 of 3/u);
+    assert.match(plain.stdout, /same-fixture-shape/u);
+    assert.doesNotMatch(
+      plain.stdout + JSON.stringify(report),
+      /privateValue|private-data/u,
+    );
   }));
 
 test("the combined inventory marks three identical test bodies for dedicated review", () =>
@@ -434,6 +521,7 @@ test("documented text commands show refactor groups and split results without fi
       const { status, stdout } = runCommand(repo, command);
       assert.equal(status, 0, stdout);
       assert.ok(stdout.includes(head));
+      assert.match(stdout, /test-structure.*2 of 2/u);
       assert.match(stdout, /same-fixture-shape/u);
       assert.match(stdout, /test\/b\.test\.ts/u);
       assert.doesNotMatch(stdout, /private-data/u);

@@ -3,8 +3,12 @@ import { fileURLToPath } from "node:url";
 import { makeLinter, lintSource } from "../complexity/identity.mjs";
 import { SourceParseError } from "../git/commands.mjs";
 import { physicalLines } from "../scanners/file-size.mjs";
-import { reviewSources } from "./review-sources.mjs";
-import { testGroups } from "./test-refactors.mjs";
+import {
+  renderCoverage,
+  reviewMetadata,
+  reviewSources,
+} from "./review-sources.mjs";
+import { collectTestSource, testGroups } from "./test-refactors.mjs";
 import { isExtreme, sizeTarget, skillLocation } from "../refactor-guidance.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -24,9 +28,21 @@ function sizeFinding({ text, path, size }) {
   };
 }
 
-async function complexityFindings(linter, repo, { path, text, complexity }) {
+async function complexityFindings(
+  linter,
+  repo,
+  { path, text, complexity },
+  unparsed,
+) {
   const { mode, thresholds } = complexity;
-  const functions = await lintSource(linter, text, join(repo, path));
+  let functions;
+  try {
+    functions = await lintSource(linter, text, join(repo, path));
+  } catch (error) {
+    if (!(error instanceof SourceParseError)) throw error;
+    unparsed.push({ path, check: "complexity" });
+    return [];
+  }
   return functions
     .filter(
       (f) =>
@@ -45,15 +61,6 @@ async function complexityFindings(linter, repo, { path, text, complexity }) {
     }));
 }
 
-async function collectParsed(unparsed, path, check, collect) {
-  try {
-    await collect();
-  } catch (error) {
-    if (!(error instanceof SourceParseError)) throw error;
-    unparsed.push({ path, check });
-  }
-}
-
 export async function reportRefactors(directory, focus) {
   const review = reviewSources(directory, focus);
   const groups = testGroups(true);
@@ -62,10 +69,7 @@ export async function reportRefactors(directory, focus) {
   const unparsed = [];
   let linter;
   for (const entry of review.sources) {
-    if (entry.structural)
-      await collectParsed(unparsed, entry.path, "test-structure", () =>
-        groups.add(entry.path, entry.text),
-      );
+    if (entry.structural) collectTestSource(groups, entry, unparsed);
     if (review.focus && review.focus !== entry.path) continue;
     if (entry.size) {
       const finding = sizeFinding(entry);
@@ -73,25 +77,15 @@ export async function reportRefactors(directory, focus) {
     }
     if (entry.complexity) {
       linter ??= makeLinter(review.repo, root);
-      await collectParsed(unparsed, entry.path, "complexity", async () => {
-        complexity.push(
-          ...(await complexityFindings(linter, review.repo, entry)),
-        );
-      });
+      complexity.push(
+        ...(await complexityFindings(linter, review.repo, entry, unparsed)),
+      );
     }
   }
   return {
     schemaVersion: 1,
     command: "report-refactors",
-    commit: review.commit,
-    focus: review.focus,
-    files: review.files,
-    ...(unparsed.length > 0 && {
-      error:
-        "Incomplete inventory. Some source checks could not parse their input.",
-      strictExitCode: 2,
-      unparsed,
-    }),
+    ...reviewMetadata(review, unparsed),
     size: size.sort((a, b) => b.lines - a.lines),
     complexity: complexity.sort((a, b) => rank(b) - rank(a)),
     ...groups.finish(review.focus),
@@ -102,14 +96,9 @@ export function renderRefactors(report) {
   const lines = [
     "Refactor candidates at " + report.commit + " (informational)",
     "Read " + report.files + " committed files.",
+    ...renderCoverage(report),
     skillLocation,
   ];
-  if (report.unparsed) {
-    lines.unshift(report.error);
-    lines.push("Unparsed checks (" + report.unparsed.length + ")");
-    for (const row of report.unparsed.slice(0, 12))
-      lines.push(JSON.stringify(row));
-  }
   for (const key of ["size", "complexity", "fixtures", "tests"]) {
     const rows = report[key];
     lines.push(key + " (" + rows.length + ")");

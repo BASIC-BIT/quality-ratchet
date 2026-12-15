@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import ts from "typescript";
 import { SetupError, SourceParseError } from "../git/commands.mjs";
 import { comparePaths } from "./scope.mjs";
-import { reviewSources } from "./review-sources.mjs";
+import {
+  renderCoverage,
+  reviewMetadata,
+  reviewSources,
+} from "./review-sources.mjs";
 
 const directTest = /^(?:it|test)(?:\.(?:concurrent|sequential))?$/u;
 const booleanKinds = [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword];
@@ -202,16 +206,25 @@ export function testGroups(includeLocal = false) {
   };
 }
 
+export function collectTestSource(groups, { path, text }, unparsed) {
+  try {
+    groups.add(path, text);
+  } catch (error) {
+    if (!(error instanceof SourceParseError)) throw error;
+    unparsed.push({ path, check: "test-structure" });
+  }
+}
+
 export function reportTestRefactors(directory, focus) {
   const review = reviewSources(directory, focus, true);
   const groups = testGroups();
-  for (const { path, text } of review.sources) groups.add(path, text);
+  const unparsed = [];
+  for (const entry of review.sources)
+    collectTestSource(groups, entry, unparsed);
   return {
     schemaVersion: 1,
     command: "report-test-refactors",
-    commit: review.commit,
-    focus: review.focus,
-    files: review.files,
+    ...reviewMetadata(review, unparsed),
     ...groups.finish(review.focus),
   };
 }
@@ -220,7 +233,8 @@ export function renderTestRefactors(report) {
   const groups = [...report.tests, ...report.fixtures];
   return [
     `Test refactor candidates at ${report.commit} (informational)`,
-    `Scanned ${report.files} files. Found ${report.tests.length} test groups and ${report.fixtures.length} fixture groups.`,
+    ...renderCoverage(report),
+    `Read ${report.files} files. Found ${report.tests.length} test groups and ${report.fixtures.length} fixture groups.`,
     ...groups.slice(0, 20).map((group) =>
       JSON.stringify({
         ...group,

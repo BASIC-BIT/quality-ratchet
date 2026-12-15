@@ -7,7 +7,7 @@ description: Refactor oversized JS or TS files, high cyclomatic or cognitive com
 
 Start with the failing check or the [committed inventory](../../../docs/local-use.md#refactor-inventory). Read the whole function or suite and the surrounding callers. Identify the responsibility, the behavior others depend on and a focused test that can show a regression.
 
-If the inventory exits 2, review any `unparsed` paths and checks. Use the available findings to start work. Resolve missing coverage before reporting that the repository is clear.
+Check the coverage counts before interpreting empty results. A check with zero eligible files measured nothing. Inspect the scope, mode and overrides if you expected it to run. If either report exits 2, review any `unparsed` paths and checks. Use the available findings to start work. Resolve missing coverage before reporting that the repository is clear.
 
 ## Choose the work
 
