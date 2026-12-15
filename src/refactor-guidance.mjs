@@ -5,8 +5,9 @@ export const sizeTarget = (cap) => (cap === 1000 ? 800 : undefined);
 export const isExtreme = ({ cyclomatic, cognitive }) =>
   Math.max(cyclomatic, cognitive) > 50;
 
+// Keep the permalink on a published revision containing the reviewed skill.
 export const skillLocation =
-  "See .agents/skills/quality-refactor/SKILL.md in the BASIC-BIT/quality-ratchet checkout.";
+  "Refactor guide at https://github.com/BASIC-BIT/quality-ratchet/blob/e51840ee7a5eea6c945069bbc2fcd893cd245b4a/.agents/skills/quality-refactor/SKILL.md";
 
 export function refactorInstructions(scanners) {
   const hints = scanners.map(refactorGuidance).filter(Boolean);

@@ -42,7 +42,10 @@ test("summary shows metrics and duplicate partners without source snippets", asy
     assert.match(text, /tokens/);
     const skill = ".agents/skills/quality-refactor/SKILL.md";
     assert.equal(text.split(skill).length - 1, 1);
-    assert.ok(text.includes("BASIC-BIT/quality-ratchet"));
+    assert.match(
+      text,
+      /https:\/\/github\.com\/BASIC-BIT\/quality-ratchet\/blob\/[0-9a-f]{40}\/\.agents\/skills\/quality-refactor\/SKILL\.md/u,
+    );
     assert.ok(
       text.includes("node bin/quality-ratchet.mjs report-refactors --repo"),
     );

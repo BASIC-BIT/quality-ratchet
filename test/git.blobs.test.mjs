@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readGitBlobs } from "../src/git/blobs.mjs";
+import {
+  parseBlobBatch,
+  parseBlobMetadata,
+  readGitBlobs,
+} from "../src/git/blobs.mjs";
+import { SetupError } from "../src/git/commands.mjs";
 import { git, write, commit, withRepo } from "./helpers/repo.mjs";
 
 const hash = (repo, file) => git(repo, "rev-parse", `HEAD:${file}`);
@@ -24,6 +29,44 @@ test("batched committed blobs preserve order, empty, repeated and binary bytes",
       ...readGitBlobs(repo, [git(repo, "rev-parse", "HEAD")]),
     ]);
   }));
+
+test("metadata for a partial or reordered response cannot be paired with paths", () => {
+  const first = "a".repeat(40);
+  const second = "b".repeat(40);
+  assert.throws(() => parseBlobMetadata([first, second], `${first} blob 1\n`), {
+    name: "SetupError",
+    message: "Incomplete Git blob metadata",
+  });
+  assert.throws(
+    () =>
+      parseBlobMetadata([first, second], `${second} blob 1\n${first} blob 1\n`),
+    { name: "SetupError", message: "Invalid Git blob metadata" },
+  );
+});
+
+test("a malformed second blob invalidates the entire batch", () => {
+  const first = "a".repeat(40);
+  const second = "b".repeat(40);
+  const entries = [
+    { hash: first, size: 1 },
+    { hash: second, size: 2 },
+  ];
+  const read = (tail) =>
+    parseBlobBatch(entries, Buffer.from(`${first} blob 1\nx\n${tail}`));
+  const header = `${second} blob 2\n`;
+  for (const [name, tail] of [
+    ["wrong hash", `${first} blob 2\nyz\n`],
+    ["truncated body", `${header}y\n`],
+    ["missing newline", `${header}yz`],
+    ["wrong separator", `${header}yz `],
+  ]) {
+    assert.throws(() => read(tail), SetupError, name);
+  }
+  assert.throws(() => read(`${header}yz\nextra`), {
+    name: "SetupError",
+    message: "Unexpected Git blob batch bytes",
+  });
+});
 
 test("batch splitting and the large-object path retain every requested byte", () =>
   withRepo((repo) => {

@@ -6,11 +6,14 @@ const batchBytes = 16 * 1024 * 1024;
 function blobInfo(repo, hashes) {
   if (hashes.some((hash) => !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(hash)))
     throw new SetupError("Expected full Git blob hashes");
-  const lines = git(repo, ["cat-file", "--batch-check"], {
+  const output = git(repo, ["cat-file", "--batch-check"], {
     input: hashes.join("\n") + "\n",
-  })
-    .trimEnd()
-    .split("\n");
+  });
+  return parseBlobMetadata(hashes, output);
+}
+
+export function parseBlobMetadata(hashes, output) {
+  const lines = output.trimEnd().split("\n");
   if (lines.length !== hashes.length)
     throw new SetupError("Incomplete Git blob metadata");
   return lines.map((line, index) => {
@@ -27,6 +30,10 @@ function readBatch(repo, entries) {
     encoding: null,
     input: entries.map(({ hash }) => hash).join("\n") + "\n",
   });
+  return parseBlobBatch(entries, output);
+}
+
+export function parseBlobBatch(entries, output) {
   let offset = 0;
   const blobs = entries.map(({ hash, size }) => {
     const header = Buffer.from(`${hash} blob ${size}\n`);
