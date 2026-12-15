@@ -236,6 +236,7 @@ export function previewGroup(group, focus, limit) {
   };
   if (!focus) return preview;
   const local = occurrences.filter(({ path }) => path === focus);
+  if (local.length === 0) return { ...preview, focusCount: 0 };
   const { start, end } = local[0];
   return {
     ...preview,

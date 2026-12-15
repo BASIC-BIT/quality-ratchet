@@ -225,3 +225,18 @@ test("a variant keeps repeated bodies and fixtures visible within one group", as
   }
   assert.doesNotMatch(JSON.stringify(report), /private-|[a-f0-9]{64}/u);
 });
+
+test("a preview without a local occurrence keeps its ranges and reports zero matches", async () => {
+  const { previewGroup } = await import("../src/reports/test-refactors.mjs");
+  const occurrences = [
+    { path: "test/first.ts", start: 1, end: 4 },
+    { path: "test/second.ts", start: 2, end: 5, sameAs: 1 },
+  ];
+  const group = { occurrences, reason: "same-fixture-shape" };
+  assert.deepEqual(previewGroup(group, "test/unrelated.ts", 1), {
+    reason: group.reason,
+    occurrences: [occurrences[0]],
+    count: 2,
+    focusCount: 0,
+  });
+});
