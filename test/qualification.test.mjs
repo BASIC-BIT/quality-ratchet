@@ -18,8 +18,13 @@ test("Git limit tests run alone and a passing suite cannot hide their failure", 
   await withRepo((repo) => {
     write(
       repo,
-      "test/git.blobs.test.mjs",
+      "test/boundary.serial.test.mjs",
       'import test from "node:test"; test("boundary probe", () => { throw new Error("probe"); });',
+    );
+    write(
+      repo,
+      "test/memory/extra.serial.test.mjs",
+      'import test from "node:test"; test("extra probe", () => {});',
     );
     for (const name of ["first", "second"]) {
       write(
@@ -30,10 +35,13 @@ test("Git limit tests run alone and a passing suite cannot hide their failure", 
     }
     const result = runDiscoveredTests(repo);
     assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stdout, /boundary probe.*tests 1\b/su);
-    assert.match(result.stdout, /first probe/);
+    assert.match(
+      result.stdout,
+      /boundary probe.*tests 1\b.*extra probe.*tests 1\b.*first probe/su,
+    );
     assert.match(result.stdout, /second probe/);
     assert.deepEqual(result.stdout.match(/tests \d+/gu), [
+      "tests 1",
       "tests 1",
       "tests 2",
     ]);

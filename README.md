@@ -35,6 +35,8 @@ Enforcement policy is read from that merge base, not from the PR head tree, so a
 
 `npm run check` runs actual test files, self-lint, formatting and schema/example validation. Only deliberately invalid or duplicated scanner fixtures are excluded from the repository's self-policy. Actual tests and tooling remain checked.
 
+Name memory-heavy test files `*.serial.test.mjs`. The runner executes each of those files in a separate process, one at a time, before starting the remaining tests in parallel.
+
 Read [configuration](docs/configuration.md), [releases](docs/releases.md), and the [acceptance record](docs/acceptance.md). The approved [design](docs/superpowers/specs/2026-10-16-quality-ratchet-design.md) and [plan](docs/superpowers/plans/2026-10-16-quality-ratchet.md) describe the migration requirements.
 
 Source terms and attribution are in [provenance](docs/provenance.md), [NOTICE](NOTICE) and [LICENSE](LICENSE).
