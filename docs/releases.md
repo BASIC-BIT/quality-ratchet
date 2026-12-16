@@ -1,5 +1,7 @@
 # Version 1.2.0
 
+[Release check 49727790600](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/49727790600) targets `6cf4741a0518befc38b1f53a4f8367e03495adc7` (tree `69df638c3d88236f938f7dcdfce0a13abc6413f3`). Verify that all four Node 24 jobs on Windows and Ubuntu and the Linux package smoke passed for this commit, then confirm that the published tag resolves to it.
+
 This minor release adds three opt-in commands and a [refactoring guide](../.agents/skills/quality-refactor/SKILL.md). Check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for publication, the qualified commit and the Release check run. Pin that commit in both the action and the local checkout.
 
 - [`report-refactors`](local-use.md#refactor-inventory) lists oversized files, complex functions and repeated test structures in a committed revision. Check coverage and any unparsed files before treating an empty result as clean.

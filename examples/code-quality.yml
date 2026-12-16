@@ -1,4 +1,4 @@
-# Replace the source pin with the verified v1.2.0 release SHA before adoption.
+# Verify v1.2.0 is published at the pinned commit before adoption.
 # See docs/releases.md and docs/adoption.md before enabling enforcement.
 name: Code quality
 on:
@@ -30,7 +30,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: BASIC-BIT/quality-ratchet@31b0a805ef154a59a3796ddbd5bd85b3a9d33204 # v1.2.0
+      - uses: BASIC-BIT/quality-ratchet@6cf4741a0518befc38b1f53a4f8367e03495adc7 # v1.2.0
         with:
           github-token: ${{ github.token }}
           repository-path: ${{ github.workspace }}
