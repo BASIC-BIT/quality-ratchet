@@ -1,6 +1,6 @@
 # Local use
 
-Install the tool in its own checkout pinned to the reviewed release commit. Use Node 24.22.1 or a later Node 24 release and `npm ci --ignore-scripts`. Use a recent Git that supports `git diff --output`, `git config --type=bool-or-str --default`, `git rev-parse --end-of-options` and `GIT_CONFIG_GLOBAL`. Application dependencies are unnecessary. Keep the tool outside authored application source, or in the hard-excluded `.quality-ratchet-tool` directory.
+Install the tool in its own checkout pinned to the reviewed release commit. Use Node 24.22.1 or a later Node 24 release and `npm ci --ignore-scripts`. Use [Git 2.32 or newer](https://github.com/git/git/blob/v2.32.0/Documentation/RelNotes/2.32.0.txt#L79-L84). The checker requires `git diff --output`, `git config --type=bool-or-str --default`, `git rev-parse --end-of-options` and `GIT_CONFIG_GLOBAL`. Application dependencies are unnecessary. Keep the tool outside authored application source, or in the hard-excluded `.quality-ratchet-tool` directory.
 
 The [v1.2.0 release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) identifies the qualified source. Verify its tag and copy the same full commit SHA to your hosted and local pins. If it has not been published yet, keep your current version.
 
@@ -53,7 +53,7 @@ After [verifying the release](adoption.md), check out its exact commit. Confirm 
 
 ```text
 git clone https://github.com/BASIC-BIT/quality-ratchet.git ../quality-ratchet-tool
-git -C ../quality-ratchet-tool checkout --detach 6cf4741a0518befc38b1f53a4f8367e03495adc7 # v1.2.0
+git -C ../quality-ratchet-tool checkout --detach refs/tags/v1.2.0
 git -C ../quality-ratchet-tool rev-parse HEAD
 npm --prefix ../quality-ratchet-tool ci --ignore-scripts --include=optional
 ```

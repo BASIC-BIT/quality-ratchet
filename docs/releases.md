@@ -1,6 +1,6 @@
 # Version 1.2.0
 
-[Release check 49727790600](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/49727790600) targets `6cf4741a0518befc38b1f53a4f8367e03495adc7` (tree `69df638c3d88236f938f7dcdfce0a13abc6413f3`). Verify that all four Node 24 jobs on Windows and Ubuntu and the Linux package smoke passed for this commit, then confirm that the published tag resolves to it.
+Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` and the qualified release candidate in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
 
 This minor release adds three opt-in commands and a [refactoring guide](../.agents/skills/quality-refactor/SKILL.md). Check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for publication, the qualified commit and the Release check run. Pin that commit in both the action and the local checkout.
 
@@ -8,12 +8,12 @@ This minor release adds three opt-in commands and a [refactoring guide](../.agen
 - [`report-test-refactors`](local-use.md#test-refactor-candidates) finds repeated fixture shapes and similar test bodies. Review the cases for shared behavior before extracting a helper or parameterizing tests.
 - [`verify-split`](local-use.md#verify-a-file-split) checks the original and named destinations against a target below 800 lines for a 1,000-line trigger. Provide every destination. The ordinary strict check keeps its existing thresholds.
 
-Relevant local and hosted findings now point to the guide. Git reads for the reports and writes for local snapshots run in batches. Scanner versions, policy defaults and schema, action inputs and outputs, strict report format, exception handling and exit codes stay unchanged. The lockfile updates the transitive `semver` dependency from 7.8.5 to 7.8.6.
+Relevant local and hosted findings now point to the guide. Strict snapshots and refactor reports read committed Git blobs in batches. Strict checks stop on an oversized source and identify its path. Local snapshot writes also run in batches. Scanner versions, policy defaults and schema, action inputs and outputs, strict report format, exception handling and exit codes stay unchanged. The lockfile updates the transitive `semver` dependency from 7.8.5 to 7.8.6.
 
-The archived workflow example uses source commit `31b0a805ef154a59a3796ddbd5bd85b3a9d33204` because a commit cannot contain its own SHA. It has the same runtime files as the release candidate. For [consumer adoption](adoption.md), verify the release SHA and the following `tool-manifest --json` values.
+The archived workflow example uses source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` because a commit cannot contain its own SHA. It has the same runtime files as the release candidate. For [consumer adoption](adoption.md), verify the release SHA and the following `tool-manifest --json` values.
 
 - Version `1.2.0`
-- Asset hash `b4c8cce5b2bc9afa43d8ae877b11b938477687d9ea9ff9e76d38904babea959e`
+- Asset hash `aa5d067e6a06cd995e896562c0cf33e00630da3861cecd7dc1d58e8f676c3261`
 - Lock hash `ddf15468b0a4151094f1dfab87f912f22f2365eb55f9bf9e1eb50fab8c58fb12`
 
 ## 1.1.1 candidate
@@ -22,7 +22,7 @@ Image-heavy changes can exceed Git's 64 MiB captured-output buffer before source
 
 Temporary disk usage grows with the patch. Scratch files are removed after successful preparation and Git failures. Regression coverage includes a 66 MiB newline-free binary change alongside real source edits, hostile attributes and rename metadata.
 
-[Release check 42024972930](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/42024972930) qualified the corrected commit `394f47ae323e18291ba5a3136e2e28c0e5b035fb`. [v1.1.1](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.1) was published at that commit. The [candidate history](#111-candidate-evidence) records the earlier file-header fix and qualification.
+[Release check 42024972930](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/42024972930) qualified the corrected commit `394f47ae323e18291ba5a3136e2e28c0e5b035fb`. [v1.1.1](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.1) was published on 2026-11-05 at 12:55:13 UTC (GitHub release `435202246`, draft `false`, prerelease `false`). Its annotated tag `0ce5eb0123661d64f3e7ed737aa73ce16f9199dd` resolves to that qualified commit. The [candidate history](#111-candidate-evidence) records the earlier file-header fix and qualification.
 
 # Release 1.1.0
 

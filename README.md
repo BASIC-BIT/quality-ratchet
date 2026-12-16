@@ -8,7 +8,7 @@ Use the [refactor inventory](docs/local-use.md#refactor-inventory) to find overs
 
 ## Start locally
 
-Use Node 24.22.1 or a newer Node 24 release and [a recent Git](docs/local-use.md). Run these commands from a separate tool checkout.
+Use Node 24.22.1 or a newer Node 24 release and [Git 2.32 or newer](docs/local-use.md). Run these commands from a separate tool checkout.
 
 ```sh
 npm ci --ignore-scripts
