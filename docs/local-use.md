@@ -1,8 +1,8 @@
 # Local use
 
-Install the tool in its own checkout pinned to the reviewed release commit. Use Node 24.22.1 or a later Node 24 release and `npm ci --ignore-scripts`. Version 1.1.1 requires Git 2.11 or newer for `git diff --output`. Application dependencies are unnecessary. Keep the tool outside authored application source, or in the hard-excluded `.quality-ratchet-tool` directory.
+Install the tool in its own checkout pinned to the reviewed release commit. Use Node 24.22.1 or a later Node 24 release and `npm ci --ignore-scripts`. Use a recent Git that supports `git diff --output`, `git config --type=bool-or-str --default`, `git rev-parse --end-of-options` and `GIT_CONFIG_GLOBAL`. Application dependencies are unnecessary. Keep the tool outside authored application source, or in the hard-excluded `.quality-ratchet-tool` directory.
 
-Version 1.1.0 keeps Node 24.22.1 as the action runtime and minimum supported runtime. The setup below pins published release commit `a0dfcca184fd83f0a23762f29353c7772c17906f`. Version 1.1.0 is a [published release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.0); verify that its tag resolves to that commit before adopting it. Running an older pinned tool locally on newer Node does not update its hosted action pin.
+The [v1.2.0 release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) identifies the qualified source. Verify its tag and copy the same full commit SHA to your hosted and local pins. If it has not been published yet, keep your current version.
 
 ## Commands
 
@@ -49,15 +49,16 @@ The check script runs test, lint, format and schema/example validation. Test dis
 
 ## Installation and diagnostic details
 
-The following setup pins published and qualified v1.1.0 release commit `a0dfcca184fd83f0a23762f29353c7772c17906f`. [Release check 41897737237](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/41897737237) passed for this exact source. See the [release record](releases.md#candidate-identity-and-publication) and [acceptance record](acceptance.md) for qualification evidence, then complete the consumer checks in [adoption](adoption.md). Keep optional dependencies enabled for jscpd's platform executable:
+After [verifying the release](adoption.md), check out its exact commit. Confirm the printed SHA before installing. Keep optional dependencies enabled for jscpd's platform executable.
 
 ```text
 git clone https://github.com/BASIC-BIT/quality-ratchet.git ../quality-ratchet-tool
-git -C ../quality-ratchet-tool checkout --detach a0dfcca184fd83f0a23762f29353c7772c17906f # v1.1.0
+git -C ../quality-ratchet-tool checkout --detach refs/tags/v1.2.0
+git -C ../quality-ratchet-tool rev-parse HEAD
 npm --prefix ../quality-ratchet-tool ci --ignore-scripts --include=optional
 ```
 
-An omitted strict-check base uses the local `origin/HEAD` symbolic reference. Missing history or an unavailable default requires an explicit base and otherwise exits 2. Repeated or unsupported flags also exit 2. The tool does not change Git configuration.
+An omitted strict-check base uses the local `origin/HEAD` symbolic reference. Missing history or an unavailable default requires an explicit base and otherwise exits 2. Unsupported flags and duplicate options also exit 2. For `verify-split`, repeat `--destination` for each additional file. The tool does not change Git configuration.
 
 Forced-text comparison patches use tool-owned temporary disk proportional to changed content, including binary assets. Keep enough temporary space for the patch; source scanning remains bounded independently.
 

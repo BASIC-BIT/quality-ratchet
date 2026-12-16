@@ -1,14 +1,12 @@
-# Adopt 1.1.0
+# Adopt 1.2.0
 
-Version 1.1.0 release commit `a0dfcca184fd83f0a23762f29353c7772c17906f` passed [Release check 41897737237](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/41897737237) and is a [published release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.0). The [local checker setup](local-use.md#installation-and-diagnostic-details) retains that published commit. The [workflow example](../examples/code-quality.yml) currently pins the unpublished 1.1.1 qualification candidate. Do not copy that candidate into a consumer until release qualification, publication and tag verification are complete. For v1.1.0 activation, verify that its tag resolves to `a0dfcca184fd83f0a23762f29353c7772c17906f`. See [release notes](releases.md#candidate-identity-and-publication).
+Verify the [v1.2.0 release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) and its qualification run before updating a consumer. If the release is unavailable, keep the current pin. Check that `git rev-parse 'refs/tags/v1.2.0^{commit}'` in a fresh tool clone matches the qualified SHA on the release page. Use that full SHA wherever this guide or the [workflow example](../examples/code-quality.yml) refers to the release.
 
-Version 1.1.0 changes hosted comparison behavior, so a 1.0.2 consumer gets more than a pin bump. The scan compares against the merge base instead of the target tip and no longer simulates merging the target tip into the head; hosted evidence becomes `schemaVersion` 2 with `current.baseSha` nullable; a divergent target-branch policy is reported as an advisory warning; and the run ends with a one-line verdict in the log. Read the sections below before changing a gate.
+1. Update the action SHA and its `# v1.2.0` comment, the [local checker](local-use.md#installation-and-diagnostic-details) and any recorded manifest hashes together. The example inside a release archive can reference an earlier commit with identical runtime files. Replace that reference with the verified release commit.
+2. Install the tool with Node 24.22.1 or newer within Node 24 and [a recent Git](local-use.md). Keep lifecycle scripts disabled and optional dependencies enabled. Compare `tool-manifest --json` with the [expected hashes](releases.md#version-120).
+3. Keep the consumer's policy and coverage intact. Run its strict check, diagnostics, hooks and hosted PR checks. Record the accepted commit and the result on the default branch. To roll back, restore the previous pins and matching hashes together.
 
-Use Node 24.22.1 or a newer Node 24 release for local checks. The hosted action supplies Node 24.22.1 itself. Keep consumer policy, enforced scopes, thresholds, coverage and exception rules unchanged. A local Node upgrade alone does not change the hosted action selected by an older SHA.
-
-For an existing 1.0.2 consumer, update its action SHA/version comment, local checker checkout SHA and any recorded manifest asset/lock hashes together. Install from the new lockfile with lifecycle scripts disabled and optional dependencies retained. Verify strict quality and diagnostics on the consumer's actual current source, normal hooks, and hosted PR CI before integration. Record the exact accepted consumer head and main result. Do not use a quality exception or reduce coverage to make this pin update pass.
-
-Release check passed all four 276-test Ubuntu/Windows lanes, their executed `--release` validators, and the Linux production package smoke at the exact published commit. These shared-tool results do not establish consumer acceptance. The dated rollout and 1.0.1 qualification below remain historical. Follow the preparation and cutover requirements when changing an existing gate.
+The new reports and split verifier run on request. Upgrades from 1.1.x need no changes to strict enforcement. Upgrades from 1.0.x also pick up [merge-base comparison and hosted evidence schema 2](releases.md#release-110).
 
 ## Historical rollout snapshot, October 19, 2026 UTC
 

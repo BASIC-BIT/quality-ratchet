@@ -1,4 +1,4 @@
-# v1.1.1 candidate for qualification only. Publish and verify its tag before activation.
+# Replace the source pin with the verified v1.2.0 release SHA before adoption.
 # See docs/releases.md and docs/adoption.md before enabling enforcement.
 name: Code quality
 on:
@@ -30,7 +30,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: BASIC-BIT/quality-ratchet@ecd923b730aae0857733a38e25589ca70699bc39 # v1.1.1
+      - uses: BASIC-BIT/quality-ratchet@31b0a805ef154a59a3796ddbd5bd85b3a9d33204 # v1.2.0
         with:
           github-token: ${{ github.token }}
           repository-path: ${{ github.workspace }}
