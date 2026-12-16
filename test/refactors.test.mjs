@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { skillPath } from "../src/refactor-guidance.mjs";
 import assert from "node:assert/strict";
@@ -7,7 +7,14 @@ import test from "node:test";
 import { renderRefactors } from "../src/reports/refactors.mjs";
 import { verifySplit } from "../src/reports/verify-split.mjs";
 import { parseArgs } from "../src/cli.mjs";
-import { commit, git, toolRoot, withRepo, write } from "./helpers/repo.mjs";
+import {
+  commit,
+  commitBlobs,
+  git,
+  toolRoot,
+  withRepo,
+  write,
+} from "./helpers/repo.mjs";
 
 test("the packaged refactor guide gives runnable examples for all three commands", () => {
   const guide = readFileSync(join(toolRoot, skillPath), "utf8");
@@ -584,10 +591,14 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
   withRepo((repo) => {
     const focus = "test/a.test.ts";
     const path = "test/b.test.ts";
-    write(repo, focus, setup(1) + "\n" + branchy(15));
-    write(repo, path, Buffer.alloc(64 * 1024 * 1024 + 1, 32));
-    write(repo, "test/c.test.ts", setup(2) + "\n".repeat(1000));
-    const base = commit(repo);
+    const size = 64 * 1024 * 1024 + 1;
+    const base = commitBlobs(repo, {
+      [focus]: setup(1) + "\n" + branchy(15),
+      [path]: Buffer.alloc(size, 32),
+      "test/c.test.ts": setup(2) + "\n".repeat(1000),
+    });
+    assert.equal(existsSync(join(repo, path)), false);
+    assert.equal(git(repo, "cat-file", "-s", "HEAD:" + path), String(size));
     const skipped = { path, check: "test-structure", reason: "oversized-blob" };
     const result = run(repo);
     assert.equal(result.status, 2);
@@ -617,8 +628,7 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
 
     // Reuse the committed large blob. A syntax error sorts before it.
     const broken = "test/0.test.ts";
-    write(repo, broken, "const privateValue = ???;");
-    commit(repo);
+    commitBlobs(repo, { [broken]: "const privateValue = ???;" });
     const mixed = run(repo);
     const narrow = runJson(repo, "report-test-refactors");
     for (const report of [mixed, narrow]) {
@@ -637,8 +647,7 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
     assert.doesNotMatch(narrow.error, /complexity/u);
     assert.ok(renderRefactors(mixed).includes(mixed.error));
 
-    write(repo, path, "export {};\n");
-    commit(repo);
+    commitBlobs(repo, { [path]: "export {};\n" });
     assert.throws(() => verifySplit({ repo, base, path }), /64 MiB/u);
   }));
 

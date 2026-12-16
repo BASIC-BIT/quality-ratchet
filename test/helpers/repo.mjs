@@ -14,7 +14,11 @@ export const scanContext = (repo, input = {}, base = "HEAD") => ({
   toolRoot,
 });
 export function git(repo, ...args) {
+  return gitWithInput(repo, undefined, ...args);
+}
+function gitWithInput(repo, input, ...args) {
   return execFileSync("git", args, {
+    input,
     cwd: repo,
     encoding: "utf8",
     shell: false,
@@ -31,6 +35,18 @@ export function write(repo, path, text) {
 }
 export function commit(repo, message = "fixture") {
   git(repo, "add", "--all");
+  return commitIndex(repo, message);
+}
+// Commit fixture bytes directly so a large test blob never needs an
+// uncompressed copy in the temporary working tree.
+export function commitBlobs(repo, files) {
+  for (const [path, bytes] of Object.entries(files)) {
+    const blob = gitWithInput(repo, bytes, "hash-object", "-w", "--stdin");
+    git(repo, "update-index", "--add", "--cacheinfo", "100644", blob, path);
+  }
+  return commitIndex(repo, "fixture blobs");
+}
+function commitIndex(repo, message) {
   git(
     repo,
     "-c",
