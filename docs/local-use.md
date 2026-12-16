@@ -53,7 +53,7 @@ After [verifying the release](adoption.md), check out its exact commit. Confirm 
 
 ```text
 git clone https://github.com/BASIC-BIT/quality-ratchet.git ../quality-ratchet-tool
-git -C ../quality-ratchet-tool checkout --detach refs/tags/v1.2.0
+git -C ../quality-ratchet-tool checkout --detach 394db0993b260c864603507c87fad991512d2d63 # v1.2.0
 git -C ../quality-ratchet-tool rev-parse HEAD
 npm --prefix ../quality-ratchet-tool ci --ignore-scripts --include=optional
 ```
