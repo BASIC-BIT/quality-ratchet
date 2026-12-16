@@ -592,6 +592,29 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
     assert.deepEqual(tests.unparsed, [skipped]);
     assert.equal(tests.coverage["test-structure"].measuredFiles, 2);
     assert.deepEqual(tests.fixtures, result.fixtures);
+
+    // Reuse the committed large blob. A syntax error sorts before it.
+    const broken = "test/0.test.ts";
+    write(repo, broken, "const privateValue = ???;");
+    commit(repo);
+    const mixed = run(repo);
+    const narrow = runJson(repo, "report-test-refactors");
+    for (const report of [mixed, narrow]) {
+      assert.equal(report.status, 2);
+      assert.equal(report.strictExitCode, 2);
+      assert.match(report.error, /Cannot parse test source/u);
+      assert.ok(report.error.includes(JSON.stringify(broken)));
+      assert.ok(report.error.includes(JSON.stringify(path)), report.error);
+      assert.equal(report.error.match(/64 MiB/gu)?.length, 1);
+      assert.ok(
+        report.error.includes(report.unparsed.length + " missing measurements"),
+      );
+      assert.doesNotMatch(report.error, /privateValue/u);
+    }
+    assert.match(mixed.error, /Cannot measure complexity/u);
+    assert.doesNotMatch(narrow.error, /complexity/u);
+    assert.ok(renderRefactors(mixed).includes(mixed.error));
+
     write(repo, path, "export {};\n");
     commit(repo);
     assert.throws(() => verifySplit({ repo, base, path }), /64 MiB/u);

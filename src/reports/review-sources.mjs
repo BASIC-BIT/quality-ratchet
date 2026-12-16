@@ -85,12 +85,29 @@ function reviewScope({ checks }, entries, target, testsOnly) {
   };
 }
 
-function incompleteReason(first) {
-  if (first.reason === "oversized-blob")
+function incompleteReason(item) {
+  if (item.reason === "oversized-blob")
     return `Source exceeds the ${blobLimit} read limit at `;
-  return first.check === "test-structure"
+  return item.check === "test-structure"
     ? "Cannot parse test source "
     : "Cannot measure complexity for ";
+}
+
+// Bound the headline by failure type. A single oversized blob can leave
+// several checks unmeasured, and the full list remains in unparsed.
+function inventoryError(unparsed) {
+  const examples = new Map();
+  for (const item of unparsed) {
+    const reason = incompleteReason(item);
+    if (!examples.has(reason)) examples.set(reason, item.path);
+  }
+  const parts = ["Incomplete inventory."];
+  if (unparsed.length > 1)
+    parts.push(unparsed.length + " missing measurements.");
+  for (const [reason, path] of examples) {
+    parts.push(reason + JSON.stringify(path) + ".");
+  }
+  return parts.join(" ");
 }
 
 export function reviewMetadata({ commit, focus, files, scope, unparsed }) {
@@ -101,11 +118,9 @@ export function reviewMetadata({ commit, focus, files, scope, unparsed }) {
   }
   const metadata = { commit, focus, files, coverage };
   if (!unparsed.length) return metadata;
-  const first = unparsed[0];
-  const reason = incompleteReason(first);
   return {
     ...metadata,
-    error: "Incomplete inventory. " + reason + JSON.stringify(first.path) + ".",
+    error: inventoryError(unparsed),
     strictExitCode: 2,
     unparsed,
   };
