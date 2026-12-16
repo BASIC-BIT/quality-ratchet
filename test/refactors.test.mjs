@@ -166,18 +166,40 @@ test("focused structural review preserves cross-file partners and reports substa
     assert.equal(production.files, 1);
     assert.deepEqual(production.coverage["test-structure"], {
       defaultMode: "ratchet",
+      eligibleFilesOutsideFocus: 2,
       eligibleFiles: 0,
       measuredFiles: 0,
     });
     const text = renderRefactors(production);
     assert.match(text, /test-structure measured 0 of 0 eligible files/u);
-    assert.match(text, /outside test-structure scope.*Omit --path/u);
+    assert.match(
+      text,
+      /outside test-structure scope.*Omit --path to check 2 eligible test sources/u,
+    );
     assert.match(text, /Read 1 committed file\./u);
     assert.match(text, /file-size measured 1 of 1 eligible file /u);
+    const ineligible = runJson(
+      repo,
+      "report-test-refactors",
+      "--path",
+      "src/base.ts",
+    );
+    assert.equal(ineligible.status, 2);
+    assert.match(
+      ineligible.error,
+      /not eligible committed JS\/TS test source/u,
+    );
 
     const local = run(repo, "--path", path);
     assert.equal(local.status, 0);
     assert.equal(local.coverage["test-structure"].measuredFiles, 2);
+    assert.equal(
+      Object.hasOwn(
+        local.coverage["test-structure"],
+        "eligibleFilesOutsideFocus",
+      ),
+      false,
+    );
     assert.match(renderRefactors(local), /Read 2 committed files\./u);
     assert.doesNotMatch(renderRefactors(local), /Omit --path/u);
     assert.equal(local.fixtures[0].occurrences.length, 3);
@@ -284,6 +306,16 @@ test("disabled gates skip parsing and do not create review work", () =>
     });
     assert.match(renderRefactors(report), /test-structure.*0 of 0.*off/u);
     assert.doesNotMatch(renderRefactors(report), /Omit --path/u);
+    const focused = run(repo, "--path", "test/alpha.test.ts");
+    assert.equal(focused.status, 0);
+    assert.doesNotMatch(
+      renderRefactors(focused),
+      /Omit --path|outside test-structure scope/u,
+    );
+    assert.deepEqual(focused.coverage["test-structure"], {
+      ...disabled,
+      eligibleFilesOutsideFocus: 0,
+    });
     const tests = runJson(repo, "report-test-refactors");
     assert.equal(tests.status, 0);
     assert.deepEqual(tests.coverage, { "test-structure": disabled });
@@ -320,6 +352,14 @@ test("coverage counts effective overrides even when a check defaults to off", ()
       measuredFiles: 1,
     });
     assert.equal(report.complexity.length, 1);
+    const focused = run(repo, "--path", "src/checked.ts");
+    assert.equal(focused.status, 0);
+    assert.doesNotMatch(renderRefactors(focused), /Omit --path/u);
+    assert.match(renderRefactors(focused), /No test sources are eligible/u);
+    assert.equal(
+      focused.coverage["test-structure"].eligibleFilesOutsideFocus,
+      0,
+    );
     assert.deepEqual(report.coverage["test-structure"], {
       defaultMode: "ratchet",
       eligibleFiles: 0,

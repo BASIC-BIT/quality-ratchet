@@ -70,18 +70,25 @@ export function* readSources(repo, entries, { focus, unparsed } = {}) {
 
 // A test focus still reads every eligible partner, but size and complexity
 // measure only the focus file. Overrides can re-enable a check that defaults to off.
-function reviewScope({ checks }, entries, target, testsOnly) {
+function reviewScope({ checks }, { all, entries, target, testsOnly }) {
   const local = target ? [target] : entries;
   const count = (check, files, field) => ({
     defaultMode: check.mode,
     eligibleFiles: files.filter((entry) => entry[field]).length,
   });
+  const tests = count(checks.duplication, entries, "structural");
+  if (target && !target.structural) {
+    // Policy selection already ran for every path. No additional blobs are read.
+    tests.eligibleFilesOutsideFocus = all.filter(
+      (entry) => entry.structural,
+    ).length;
+  }
   return {
     ...(!testsOnly && {
       "file-size": count(checks.fileSize, local, "size"),
       complexity: count(checks.complexity, local, "complexity"),
     }),
-    "test-structure": count(checks.duplication, entries, "structural"),
+    "test-structure": tests,
   };
 }
 
@@ -137,9 +144,16 @@ export function renderCoverage({ coverage, unparsed, error, focus, files }) {
   );
   if (focus) {
     lines.unshift("Focused on " + JSON.stringify(focus) + ".");
-    if (coverage["test-structure"]?.eligibleFiles === 0)
+    const outside = coverage["test-structure"]?.eligibleFilesOutsideFocus;
+    if (outside > 0)
       lines.push(
-        "The focused path is outside test-structure scope. Omit --path to check all eligible test sources.",
+        "The focused path is outside test-structure scope. Omit --path to check " +
+          countLabel(outside, "eligible test source") +
+          ".",
+      );
+    else if (outside === 0)
+      lines.push(
+        "No test sources are eligible in this commit under the current policy.",
       );
   }
   lines.unshift("Read " + countLabel(files, "committed file") + ".");
@@ -183,7 +197,7 @@ export function reviewSources(directory, focus, testsOnly = false) {
     commit,
     focus: path,
     files: entries.length,
-    scope: reviewScope(active, entries, target, testsOnly),
+    scope: reviewScope(active, { all, entries, target, testsOnly }),
     unparsed,
     sources: readSources(repo, entries, { focus: path, unparsed }),
   };
