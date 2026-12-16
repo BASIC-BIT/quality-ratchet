@@ -246,6 +246,8 @@ test("the text preview shows both categories when many test groups match", async
   assert.equal(text.match(/identical-test-body/gu)?.length, 12);
   assert.equal(text.match(/same-fixture-shape/gu)?.length, 12);
   assert.match(text, /--json for all groups and ranges/u);
+  assert.match(text, /Read 1 committed file\./u);
+  assert.match(text, /Found 21 test groups and 14 fixture groups\./u);
 });
 
 test("a preview without a local occurrence keeps its ranges and reports zero matches", async () => {

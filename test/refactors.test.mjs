@@ -160,8 +160,26 @@ test("focused structural review preserves cross-file partners and reports substa
     write(repo, path, [setup(1), setup(2), setup(3)].join("\n"));
     write(repo, "test/b.test.ts", setup(4).replace("users", "teams"));
     commit(repo);
+    const production = run(repo, "--path", "src/base.ts");
+    assert.equal(production.status, 0);
+    assert.equal(production.focus, "src/base.ts");
+    assert.equal(production.files, 1);
+    assert.deepEqual(production.coverage["test-structure"], {
+      defaultMode: "ratchet",
+      eligibleFiles: 0,
+      measuredFiles: 0,
+    });
+    const text = renderRefactors(production);
+    assert.match(text, /test-structure measured 0 of 0 eligible files/u);
+    assert.match(text, /outside test-structure scope.*Omit --path/u);
+    assert.match(text, /Read 1 committed file\./u);
+    assert.match(text, /file-size measured 1 of 1 eligible file /u);
+
     const local = run(repo, "--path", path);
     assert.equal(local.status, 0);
+    assert.equal(local.coverage["test-structure"].measuredFiles, 2);
+    assert.match(renderRefactors(local), /Read 2 committed files\./u);
+    assert.doesNotMatch(renderRefactors(local), /Omit --path/u);
     assert.equal(local.fixtures[0].occurrences.length, 3);
     assert.equal(local.fixtures[0].dedicated, true);
     assert.equal(local.fixtures[0].files, 1);
@@ -265,6 +283,7 @@ test("disabled gates skip parsing and do not create review work", () =>
       "test-structure": disabled,
     });
     assert.match(renderRefactors(report), /test-structure.*0 of 0.*off/u);
+    assert.doesNotMatch(renderRefactors(report), /Omit --path/u);
     const tests = runJson(repo, "report-test-refactors");
     assert.equal(tests.status, 0);
     assert.deepEqual(tests.coverage, { "test-structure": disabled });

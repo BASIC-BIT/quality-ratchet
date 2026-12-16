@@ -99,7 +99,6 @@ export async function reportRefactors(directory, focus) {
 export function renderRefactors(report) {
   const lines = [
     "Refactor candidates at " + report.commit + " (informational)",
-    "Read " + report.files + " committed files.",
     ...renderCoverage(report),
     skillLocation,
   ];

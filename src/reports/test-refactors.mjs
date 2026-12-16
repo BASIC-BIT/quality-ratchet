@@ -3,6 +3,7 @@ import ts from "typescript";
 import { SetupError, SourceParseError } from "../git/commands.mjs";
 import { comparePaths } from "./scope.mjs";
 import {
+  countLabel,
   renderCoverage,
   reviewMetadata,
   reviewSources,
@@ -263,7 +264,7 @@ export function renderTestRefactors(report) {
   return [
     `Test refactor candidates at ${report.commit} (informational)`,
     ...renderCoverage(report),
-    `Read ${report.files} files. Found ${report.tests.length} test groups and ${report.fixtures.length} fixture groups.`,
+    `Found ${countLabel(report.tests.length, "test group")} and ${countLabel(report.fixtures.length, "fixture group")}.`,
     ...renderCategory("tests", report.tests, report.focus, 6),
     ...renderCategory("fixtures", report.fixtures, report.focus, 6),
     "Use --json for all groups and ranges. Review behavior before consolidating.",

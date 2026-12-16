@@ -126,12 +126,23 @@ export function reviewMetadata({ commit, focus, files, scope, unparsed }) {
   };
 }
 
-export function renderCoverage({ coverage, unparsed, error, focus }) {
+export function countLabel(count, singular) {
+  return count + " " + singular + (count === 1 ? "" : "s");
+}
+
+export function renderCoverage({ coverage, unparsed, error, focus, files }) {
   const lines = Object.entries(coverage).map(
     ([check, { measuredFiles, eligibleFiles, defaultMode }]) =>
-      `${check} measured ${measuredFiles} of ${eligibleFiles} eligible files (default mode ${defaultMode}).`,
+      `${check} measured ${measuredFiles} of ${countLabel(eligibleFiles, "eligible file")} (default mode ${defaultMode}).`,
   );
-  if (focus) lines.unshift("Focused on " + JSON.stringify(focus) + ".");
+  if (focus) {
+    lines.unshift("Focused on " + JSON.stringify(focus) + ".");
+    if (coverage["test-structure"]?.eligibleFiles === 0)
+      lines.push(
+        "The focused path is outside test-structure scope. Omit --path to check all eligible test sources.",
+      );
+  }
+  lines.unshift("Read " + countLabel(files, "committed file") + ".");
   if (unparsed?.length) {
     lines.unshift(error ?? inventoryError(unparsed));
     lines.push("Unparsed checks (" + unparsed.length + ")");
