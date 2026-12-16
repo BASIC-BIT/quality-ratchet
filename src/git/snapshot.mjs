@@ -22,6 +22,7 @@ import {
   matchesGlobalScope,
   isJsTsPath,
 } from "../config/resolve.mjs";
+import { readSourceBlobs } from "./blobs.mjs";
 import { workingEolProvenance, canonicalGitEol } from "./eol.mjs";
 import { reportSourceSelected } from "../reports/scope.mjs";
 const gates = ["duplication", "complexity", "file-size"];
@@ -35,13 +36,23 @@ function selected(policy, path, repo, tree = null) {
     )
   );
 }
+function writeSource(destination, path, bytes) {
+  const file = join(destination, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, bytes);
+}
+
+function copyCommitted(repo, tree, paths, destination) {
+  const hashes = new Map(
+    treeEntries(repo, tree).map(({ path, hash }) => [path, hash]),
+  );
+  const files = paths.map((path) => ({ path, hash: hashes.get(path) }));
+  for (const { entry, bytes } of readSourceBlobs(repo, files))
+    writeSource(destination, entry.path, bytes);
+}
+
 function copyTree(comparison, tree, destination, policy) {
   const candidates = enumerateSources(comparison, tree);
-  const entries = tree
-    ? new Map(
-        treeEntries(comparison.repo, tree).map((entry) => [entry.path, entry]),
-      )
-    : null;
   const renamedDestinations = new Map(
     [...comparison.renames].map(([next, old]) => [old, next]),
   );
@@ -58,15 +69,11 @@ function copyTree(comparison, tree, destination, policy) {
       selected(policy, renamedDestination, comparison.repo, comparison.treeSha);
     if (!selected(policy, path, comparison.repo, tree) && !renamedBaseline)
       continue;
-    const bytes = tree
-      ? git(comparison.repo, ["cat-file", "blob", entries.get(path).hash], {
-          encoding: null,
-        })
-      : readFileSync(join(comparison.repo, path));
     paths.push(path);
-    mkdirSync(dirname(join(destination, path)), { recursive: true });
-    writeFileSync(join(destination, path), bytes);
+    if (!tree)
+      writeSource(destination, path, readFileSync(join(comparison.repo, path)));
   }
+  if (tree) copyCommitted(comparison.repo, tree, paths, destination);
   return { paths, excluded: candidates.excluded };
 }
 /** Exact source bytes only. No consumer executable configuration or Git metadata is copied. */

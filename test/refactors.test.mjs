@@ -677,6 +677,9 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
     });
     assert.equal(existsSync(join(repo, path)), false);
     assert.equal(git(repo, "cat-file", "-s", "HEAD:" + path), String(size));
+    const strict = runCommand(repo, "check", "--base", base);
+    assert.equal(strict.status, 2);
+    assert.match(strict.stderr + strict.stdout, /test\/b\.test\.ts.*64 MiB/u);
     const skipped = { path, check: "test-structure", reason: "oversized-blob" };
     const result = run(repo);
     assert.equal(result.status, 2);
