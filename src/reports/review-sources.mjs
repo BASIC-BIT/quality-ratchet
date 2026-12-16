@@ -132,8 +132,8 @@ export function renderCoverage({ coverage, unparsed, error, focus }) {
       `${check} measured ${measuredFiles} of ${eligibleFiles} eligible files (default mode ${defaultMode}).`,
   );
   if (focus) lines.unshift("Focused on " + JSON.stringify(focus) + ".");
-  if (unparsed) {
-    lines.unshift(error);
+  if (unparsed?.length) {
+    lines.unshift(error ?? inventoryError(unparsed));
     lines.push("Unparsed checks (" + unparsed.length + ")");
     for (const row of unparsed.slice(0, 12)) lines.push(JSON.stringify(row));
   }

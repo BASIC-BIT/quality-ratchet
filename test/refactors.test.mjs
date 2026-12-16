@@ -458,6 +458,28 @@ test("explicit fixtures count toward a split even when excluded from routine che
     assert.equal(verify(repo, base, path).passed, true);
   }));
 
+test("both renderers distinguish empty and incomplete coverage lists", async () => {
+  const { renderTestRefactors } =
+    await import("../src/reports/test-refactors.mjs");
+  const report = {
+    commit: "abc",
+    files: 1,
+    coverage: {},
+    size: [],
+    complexity: [],
+    tests: [],
+    fixtures: [],
+  };
+  const missing = { path: "test/a.test.ts", check: "test-structure" };
+  for (const render of [renderRefactors, renderTestRefactors]) {
+    assert.equal(render({ ...report, unparsed: [] }), render(report));
+    const text = render({ ...report, unparsed: [missing] });
+    assert.match(text, /Cannot parse test source/u);
+    assert.ok(text.includes(JSON.stringify(missing)));
+    assert.doesNotMatch(text, /undefined/u);
+  }
+});
+
 test("an incomplete inventory retains measured results without echoing bad source", () =>
   withRepo((repo) => {
     const broken = "test/a.test.ts";
