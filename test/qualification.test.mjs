@@ -5,12 +5,43 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { withRepo, write, toolRoot } from "./helpers/repo.mjs";
 
+function runDiscoveredTests(repo) {
+  cpSync(join(toolRoot, "scripts/run-tests.mjs"), join(repo, "run-tests.mjs"));
+  return spawnSync(process.execPath, ["run-tests.mjs"], {
+    cwd: repo,
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    encoding: "utf8",
+  });
+}
+
+test("Git limit tests run alone and a passing suite cannot hide their failure", async () => {
+  await withRepo((repo) => {
+    write(
+      repo,
+      "test/git.blobs.test.mjs",
+      'import test from "node:test"; test("boundary probe", () => { throw new Error("probe"); });',
+    );
+    for (const name of ["first", "second"]) {
+      write(
+        repo,
+        `test/${name}.test.mjs`,
+        `import test from "node:test"; test("${name} probe", () => {});`,
+      );
+    }
+    const result = runDiscoveredTests(repo);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /boundary probe.*tests 1\b/su);
+    assert.match(result.stdout, /first probe/);
+    assert.match(result.stdout, /second probe/);
+    assert.deepEqual(result.stdout.match(/tests \d+/gu), [
+      "tests 1",
+      "tests 2",
+    ]);
+  });
+});
+
 test("portable test discovery runs tests without executing fixtures or helpers", async () => {
   await withRepo((repo) => {
-    cpSync(
-      join(toolRoot, "scripts/run-tests.mjs"),
-      join(repo, "run-tests.mjs"),
-    );
     write(
       repo,
       "test/actual.test.mjs",
@@ -22,11 +53,7 @@ test("portable test discovery runs tests without executing fixtures or helpers",
       "test/helper.mjs",
     ])
       write(repo, path, 'throw new Error("must not execute");');
-    const result = spawnSync(process.execPath, ["run-tests.mjs"], {
-      cwd: repo,
-      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
-      encoding: "utf8",
-    });
+    const result = runDiscoveredTests(repo);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /discovered/);
     assert.match(result.stdout, /tests 1/);
