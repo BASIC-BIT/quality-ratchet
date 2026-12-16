@@ -11,6 +11,7 @@ import {
   commit,
   commitBlobs,
   git,
+  repeatedBytes,
   toolRoot,
   withRepo,
   write,
@@ -588,13 +589,13 @@ test("the combined inventory marks three identical test bodies for dedicated rev
   }));
 
 test("an oversized blob leaves other measurements intact but cannot pass a split", () =>
-  withRepo((repo) => {
+  withRepo(async (repo) => {
     const focus = "test/a.test.ts";
     const path = "test/b.test.ts";
     const size = 64 * 1024 * 1024 + 1;
-    const base = commitBlobs(repo, {
+    const base = await commitBlobs(repo, {
       [focus]: setup(1) + "\n" + branchy(15),
-      [path]: Buffer.alloc(size, 32),
+      [path]: repeatedBytes(size, 32),
       "test/c.test.ts": setup(2) + "\n".repeat(1000),
     });
     assert.equal(existsSync(join(repo, path)), false);
@@ -628,7 +629,7 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
 
     // Reuse the committed large blob. A syntax error sorts before it.
     const broken = "test/0.test.ts";
-    commitBlobs(repo, { [broken]: "const privateValue = ???;" });
+    await commitBlobs(repo, { [broken]: "const privateValue = ???;" });
     const mixed = run(repo);
     const narrow = runJson(repo, "report-test-refactors");
     for (const report of [mixed, narrow]) {
@@ -647,7 +648,7 @@ test("an oversized blob leaves other measurements intact but cannot pass a split
     assert.doesNotMatch(narrow.error, /complexity/u);
     assert.ok(renderRefactors(mixed).includes(mixed.error));
 
-    commitBlobs(repo, { [path]: "export {};\n" });
+    await commitBlobs(repo, { [path]: "export {};\n" });
     assert.throws(() => verifySplit({ repo, base, path }), /64 MiB/u);
   }));
 

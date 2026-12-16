@@ -6,7 +6,14 @@ import {
   readGitBlobs,
 } from "../src/git/blobs.mjs";
 import { gitOutputLimit, SetupError } from "../src/git/commands.mjs";
-import { git, write, commit, commitBlobs, withRepo } from "./helpers/repo.mjs";
+import {
+  git,
+  write,
+  commit,
+  commitBlobs,
+  repeatedBytes,
+  withRepo,
+} from "./helpers/repo.mjs";
 
 const hash = (repo, file) => git(repo, "rev-parse", `HEAD:${file}`);
 
@@ -69,23 +76,35 @@ test("a malformed second blob invalidates the entire batch", () => {
 });
 
 test("a committed blob at exactly 64 MiB is readable byte for byte", () =>
-  withRepo((repo) => {
+  withRepo(async (repo) => {
     assert.equal(gitOutputLimit, 64 * 1024 * 1024);
-    const bytes = Buffer.alloc(gitOutputLimit, 65);
-    commitBlobs(repo, { "boundary.bin": bytes });
+    await commitBlobs(repo, {
+      "boundary.bin": repeatedBytes(gitOutputLimit, 65),
+    });
     const [actual] = readGitBlobs(repo, [hash(repo, "boundary.bin")]);
-    assert.ok(bytes.equals(actual));
+    assert.equal(actual.length, gitOutputLimit);
+    assert.ok(actual.every((byte) => byte === 65));
   }));
 
 test("batch splitting and the large-object path retain every requested byte", () =>
-  withRepo((repo) => {
-    const small = Buffer.alloc(9 * 1024 * 1024, 65);
-    const large = Buffer.alloc(17 * 1024 * 1024, 66);
-    commitBlobs(repo, { "small.txt": small, "large.txt": large });
+  withRepo(async (repo) => {
+    const small = 9 * 1024 * 1024;
+    const large = 17 * 1024 * 1024;
+    await commitBlobs(repo, {
+      "small.txt": repeatedBytes(small, 65),
+      "large.txt": repeatedBytes(large, 66),
+    });
     const a = hash(repo, "small.txt"),
       b = hash(repo, "large.txt");
-    assert.deepEqual(
-      [...readGitBlobs(repo, [a, a, b, a])],
-      [small, small, large, small],
-    );
+    const actual = Array.from(readGitBlobs(repo, [a, a, b, a]), (bytes) => {
+      const first = bytes[0];
+      assert.ok(bytes.every((byte) => byte === first));
+      return [bytes.length, first];
+    });
+    assert.deepEqual(actual, [
+      [small, 65],
+      [small, 65],
+      [large, 66],
+      [small, 65],
+    ]);
   }));
