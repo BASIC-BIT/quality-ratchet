@@ -1,4 +1,5 @@
 import { policyDiverged } from "./divergence.mjs";
+import { refactorInstructions } from "../refactor-guidance.mjs";
 function escapeHtml(value) {
   return String(value).replace(
     /[&<>"]/gu,
@@ -61,6 +62,7 @@ function reportLines(report) {
     lines.push(
       "Proposed policy changes: " + JSON.stringify(report.policy.diff),
     );
+    lines.push(...refactorInstructions(report.scanners));
     for (const scan of report.scanners) {
       lines.push(
         scan.name + ": " + scan.state + "; measured exit: " + scan.exitCode,

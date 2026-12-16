@@ -10,6 +10,7 @@ import {
   makeLinter,
   lintSource,
 } from "../src/complexity/identity.mjs";
+import { SetupError, SourceParseError } from "../src/git/commands.mjs";
 import { encodeScanContext } from "../src/contracts.mjs";
 import {
   withRepo,
@@ -561,3 +562,93 @@ for (const extension of ["py", "unknown"]) {
       assert.equal(report.coverage.baselineFiles, 1);
     }));
 }
+
+test("lint and metric errors report only the relative source label", async () => {
+  const cwd = join(process.cwd(), "private-checkout");
+  const filePath = join(cwd, "src", "work.ts");
+  for (const [messages, description] of [
+    [
+      [{ ruleId: null, message: "File ignored in " + cwd }],
+      "ESLint ignored this file",
+    ],
+    [[metric(3, 1000)], "invalid metric position"],
+    [
+      [{ severity: 2, ruleId: "unknown", message: cwd }],
+      "unexpected lint error",
+    ],
+    [
+      [{ ...metric(3), message: cwd }],
+      "unrecognised complexity metric message",
+    ],
+    [[metric(3), metric(4)], "conflicting metric messages"],
+  ]) {
+    const lint = {
+      lintText: async (source, options) => {
+        assert.equal(options.filePath, filePath);
+        return [{ messages }];
+      },
+    };
+    await assert.rejects(
+      lintSource({ records: [], lint, cwd }, "const a = 1;", filePath),
+      {
+        name: "SetupError",
+        message: `"src/work.ts": ${description}`,
+        ...(description === "ESLint ignored this file" && {
+          cause: messages[0],
+        }),
+        exitCode: 2,
+      },
+    );
+  }
+});
+
+test("a lint error outside the checkout has no absolute path to display", async () => {
+  const cwd = join(process.cwd(), "consumer");
+  const path = join(process.cwd(), "unrelated", "work.ts");
+  const lint = { lintText: async () => [{ messages: [metric(2, 5)] }] };
+  for (const root of [undefined, cwd]) {
+    await assert.rejects(
+      lintSource({ records: [], lint, cwd: root }, "bad", path),
+      { name: "SetupError", message: '"<input>": invalid metric position' },
+    );
+  }
+});
+
+test("only located parser diagnostics are recoverable source errors", async () => {
+  const simulate = (location) => {
+    const messages = [
+      {
+        ruleId: null,
+        fatal: true,
+        message: "private parser detail",
+        ...location,
+      },
+    ];
+    const lint = { lintText: async () => [{ messages }] };
+    const cwd = join(process.cwd(), "private-checkout");
+    return lintSource(
+      { records: [], lint, cwd },
+      "bad",
+      join(cwd, "src", "bad.ts"),
+    );
+  };
+  // The TypeScript parser can point at column zero on the last line.
+  await assert.rejects(simulate({ line: 1, column: 0 }), SourceParseError);
+  for (const diagnosis of [
+    {},
+    { line: 1 },
+    { line: 1, column: 2, ruleId: "other" },
+  ]) {
+    await assert.rejects(
+      simulate(diagnosis),
+      (error) =>
+        error instanceof SetupError &&
+        !(error instanceof SourceParseError) &&
+        error.message.includes("src/bad.ts") &&
+        !error.message.includes("private-checkout") &&
+        !error.message.includes("private parser detail") &&
+        error.cause?.message === "private parser detail" &&
+        !JSON.stringify(error).includes("private parser detail"),
+    );
+  }
+});

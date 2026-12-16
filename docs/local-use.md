@@ -66,3 +66,63 @@ Enabled report failures, missing or contradictory scanner output, signals, timeo
 Test-size inventory uses JS/TS test/support files within global and file-size scopes, even when the file-size gate is off. Test-debt inventory uses duplication scope and reuses its current scan. These denominators can differ. Tests, stories, E2E support and fixture modules count when eligible. An unchanged oversized test may warn while the strict delta passes; a newly enlarged offender still fails.
 
 Test-debt reports pair categories and up to 15 hotspots ordered by participating lines, occurrences and path. Clone ranges can overlap, so participating lines are not an estimate of removable lines. A successful absolute report does not establish a clean strict comparison.
+
+## Refactor inventory
+
+Run this command from a reviewed tool checkout that includes `report-refactors`. It reads committed HEAD, including its policy, and skips generated files and disabled checks. It ignores working changes and does not load the consumer's executable configuration.
+
+```sh
+node bin/quality-ratchet.mjs report-refactors --repo /path/to/app
+node bin/quality-ratchet.mjs report-refactors --repo /path/to/app --path src/checkout.ts --json
+```
+
+The inventory includes existing debt even when a pull request has no blocking regression. It reports sizes at or above each effective cap, functions over either complexity limit, and structural test candidates. A path limits size and complexity to that file. Both refactor reports accept `--path=-case.test.ts` when the first character of a path is a dash. A test focus still reads eligible test partners throughout the repo and returns groups touching the path. `files` counts all selected source files, including those above the read limit. Text output shows up to 12 rows per category and five ranges per group. JSON includes every range and omits source, function names and literal values.
+
+Both reports include `coverage` for each check they request. Compare `measuredFiles` with `eligibleFiles` before interpreting an empty list. A count of 0 of 0 means the check covered no files. `defaultMode` shows the repository setting before overrides. A check that defaults to `off` can still measure files enabled by an override. The counts include the effective policy and any path focus.
+
+With a test focus, `test-structure` includes eligible partners. The combined report considers only the focused path for size and complexity.
+
+For a path outside test comparison scope, `report-test-refactors` rejects the focus. The combined command, such as `report-refactors --path src/checkout.ts`, shows 0 of 0 for test structure. JSON records the selected path in `focus` and adds `eligibleFilesOutsideFocus` to `coverage["test-structure"]` in this case. It counts eligible test and support files in the committed tree without reading their contents. A positive number means omitting `--path` will include those files. Zero means the full scan has no eligible test sources either, including when duplication is off.
+
+Use the [quality-refactor skill](../.agents/skills/quality-refactor/SKILL.md) for findings marked `dedicated`. That includes oversized files, over-limit functions above 50 on either measure, and groups with three or more occurrences. The standard 1,000-line cap carries a `targetBelow` of 800. For custom caps use the consumer's guidance. A three-occurrence fixture group can be local to one file. Cross-file pairs remain visible for review.
+
+Both reports exit 0 for a complete inventory and 2 on failure. A source syntax error or a committed source larger than the 64 MiB read limit leaves the other results available. Oversized sources appear with `reason` set to `oversized-blob`. They count as eligible and unmeasured for each affected check. `verify-split` requires every requested line count and stops with exit 2 on an oversized source. Each affected check and repository-relative path appears in `unparsed`. Text output shows the first 12. A test focus can report an unparsed fixture partner outside the requested path. Resolve the listed failures before treating empty categories as clean. A failed Git read stops any of the three commands with exit 2. For a failed blob batch, the error identifies the starting path and object ID. The failing file may be later in that batch.
+
+These are review recommendations. The strict Git comparison and its exception policy remain unchanged. The hosted summary and local check point to the skill on relevant regressions without running a second repository scan.
+
+## Verify a file split
+
+When a committed file reaches the standard 1,000-line limit, keep its commit ID. After committing the refactor, run the following from the tool checkout. Name every additional destination, including fixtures or existing helpers that received code.
+
+```sh
+node bin/quality-ratchet.mjs verify-split --repo /path/to/app \
+  --base TRIGGER_SHA --path src/reports.ts \
+  --destination src/reports/periods.ts --destination test/periods.test.ts --json
+```
+
+Replace `TRIGGER_SHA` with the saved commit ID. The command reads that exact commit and committed HEAD. It uses the triggering commit's file-size policy. A new file that grew too large in an intermediate commit can use that commit as the trigger. For work that never reached a commit, record the measured sizes during review.
+
+The trigger must be in scope for the file-size check. Explicitly named destinations count even if the routine scan excludes them, such as a shared fixture. Each path must point to a committed regular file. An error names the affected path and whether the check failed on the base revision or HEAD. The original path counts automatically when it still exists. A removed original requires a named replacement. The command checks only those paths, so review the diff for missing destinations. Use repository-relative paths and `--destination=-file.ts` for names starting with a dash.
+
+For an in-place refactor, omit `--destination`. The text report then says that only the original was checked. In JSON, `destinationsNamed` counts explicit paths. A value of 0 means the command checked only the original. An original that still exists appears in `destinations` and never contributes to `destinationsNamed`.
+
+Exit 0 means each checked file has fewer than 800 physical lines. Exit 1 means at least one is still too large. Exit 2 means the verification could not run, for example because the original did not meet the 1,000-line trigger or a destination is missing. For a custom cap, the command reports the configured cap and exits 2. Follow the consumer's own guidance. Run the normal quality check as well to cover stricter limits and other checks.
+
+## Test refactor candidates
+
+Run the on-demand report from a tool revision that includes this command:
+
+```sh
+node /path/to/quality-ratchet/bin/quality-ratchet.mjs report-test-refactors --repo /path/to/app
+node /path/to/quality-ratchet/bin/quality-ratchet.mjs report-test-refactors --repo /path/to/app --path test/example.test.ts --json
+```
+
+The report reads committed `HEAD` and its quality policy. It analyzes eligible JS/TS test and support paths in duplication scope. `--path` takes a repository-relative path with forward slashes. It filters reported groups while checking fixture partners across the full eligible corpus. JSON includes the analyzed commit, counts, file ranges and any within-group references. Test titles, fixture values and source snippets stay out of the report.
+
+Both reports use the same rules. They compare direct `it` and `test` bodies within a suite, starting at two cases. Fixture groups include object literals passed at matching call sites or assigned to matching variable names. Two occurrences in different files qualify. In a single file, three occurrences qualify. Groups of three or more carry `dedicated: true`.
+
+The comparison normalizes values by literal type and preserves keys, names and operators. It distinguishes matching test bodies (`identical-test-body`) from variants with different literals (`same-test-body-shape`). Test titles are outside the body. The comparison ignores whitespace and comments between tokens, but quote style and optional semicolons can change the result. Fixture matches use the same distinction. Within a group containing both copies and variants, an occurrence with `sameAs: 1` matches the first occurrence in that group, including its literal tokens. Positions start at one. With `--path`, the text preview names the requested file and shows each group's `focusCount` and `firstInFocus` range, even when its other matches fill the preview. The test report previews up to 12 test groups and 12 fixture groups separately, with six ranges per group. Occurrences stay in order, so a visible `sameAs` always points to an earlier visible row. Use `--json` for the complete list.
+
+The reports omit short blocks, existing tables and cases with added or rearranged statements. A result calls for inspecting the behavior and deciding whether a table or fixture helper fits.
+
+This report is informational and runs only when requested. It uses the same [coverage counts and exit codes](#refactor-inventory) as the combined report. A syntax error in a test or partner file leaves partial results with exit 2. For a blocking finding from the default 1,000-line check, use the [quality-refactor skill](../.agents/skills/quality-refactor/SKILL.md) to target fewer than 800 physical lines. The tool manifest includes the skill and its command examples. In a consumer repo, link to the skill in `BASIC-BIT/quality-ratchet` at the same commit you use for the action.

@@ -8,6 +8,7 @@ import {
   physicalLines,
   classify,
 } from "../src/scanners/file-size.mjs";
+import { refactorGuidance } from "../src/refactor-guidance.mjs";
 import { encodeScanContext } from "../src/contracts.mjs";
 import {
   withRepo,
@@ -40,6 +41,16 @@ test("size classification preserves exclusive cap and non-growing debt", () => {
   assert.equal(classify("f.ts", 1251, 1250, 1000).verdict, "GREW");
   assert.equal(classify("f.ts", 1220, 1250, 1000), null);
   assert.equal(classify("f.ts", 1250, 1250, 1000), null);
+});
+test("the refactor target is guidance for blocking standard-cap findings", () => {
+  const guidance = (mode, maxLines) =>
+    refactorGuidance({
+      name: "file-size",
+      report: { findings: [{ mode, thresholds: { maxLines } }] },
+    });
+  assert.match(guidance("ratchet", 1000), /below 800 lines/u);
+  assert.equal(guidance("advisory", 1000), null);
+  assert.equal(guidance("ratchet", 1500), null);
 });
 for (const [before, after, expected] of [
   [999, 1000, "GREW"],
