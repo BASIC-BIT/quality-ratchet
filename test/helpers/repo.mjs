@@ -48,6 +48,8 @@ export function* repeatedBytes(size, byte) {
   }
 }
 // Stream directly into the temporary object store without a working copy.
+// Keep using commitBlobs for later commits that must retain these fixtures.
+// commit() runs git add --all and stages absent working files as deletions.
 export async function commitBlobs(repo, files) {
   for (const [path, content] of Object.entries(files)) {
     const input =
