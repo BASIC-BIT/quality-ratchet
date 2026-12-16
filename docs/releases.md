@@ -1,10 +1,8 @@
 # Version 1.2.0
 
-[Release check 49730098378](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/49730098378) qualified `65e5b84398679f9bdca016507d063be66438083a` (tree `fa792d31b440819287beb29d304ffbc3a10b2a8b`). GitHub records `99c915a47705779010b95e4f2597978be34251bc` as the workflow source on `main`. Each of the five jobs checked out the `candidate` input and printed `65e5b84398679f9bdca016507d063be66438083a` from `git rev-parse HEAD`.
+Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `6b993fadb5aed0d20f517ba932ccebe30e5c4011` and the qualified release candidate in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
 
-All 320 tests and the release template validation passed on Ubuntu and Windows with Node 24.22.1 and 24.24.0. The Linux production package smoke test passed with Node 24.22.1. All five manifests matched the hashes below. This run verifies the candidate. Confirm the published tag separately before adoption.
-
-Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` and qualified commit `65e5b84398679f9bdca016507d063be66438083a` in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
+The minimum Git version is 2.32. Earlier instructions incorrectly listed Git 2.11. Version 1.1.x already relied on `GIT_CONFIG_GLOBAL`, which older Git versions silently ignore. Version 1.2.0 checks `git --version` during repository setup and exits 2 if the version is too old or unrecognized. Upgrade Git before running the checker.
 
 This minor release adds three opt-in commands and a [refactoring guide](../.agents/skills/quality-refactor/SKILL.md). Check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for publication, the qualified commit and the Release check run. Pin that commit in both the action and the local checkout.
 
@@ -14,10 +12,10 @@ This minor release adds three opt-in commands and a [refactoring guide](../.agen
 
 Relevant local and hosted findings now point to the guide. Strict snapshots and refactor reports read committed Git blobs in batches. Strict checks stop on an oversized source and identify its path. Local snapshot writes also run in batches. Scanner versions, policy defaults and schema, action inputs and outputs, strict report format, exception handling and exit codes stay unchanged. The lockfile updates the transitive `semver` dependency from 7.8.5 to 7.8.6.
 
-The archived workflow example uses source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` because a commit cannot contain its own SHA. It has the same runtime files as the release candidate. For [consumer adoption](adoption.md), verify the release SHA and the following `tool-manifest --json` values.
+The archived workflow example uses source commit `6b993fadb5aed0d20f517ba932ccebe30e5c4011` because a commit cannot contain its own SHA. It has the same runtime files as the release candidate. After qualification, the release PR updates only the example, adoption and local setup instructions, and qualification record. The runtime files and manifests remain identical. After integration, tag the qualified candidate. For [consumer adoption](adoption.md), verify the release SHA and the following `tool-manifest --json` values.
 
 - Version `1.2.0`
-- Asset hash `aa5d067e6a06cd995e896562c0cf33e00630da3861cecd7dc1d58e8f676c3261`
+- Asset hash `7e06a9536728260479484fe06beb22225fd057c5605d4e2ca54a62af6f8e97bf`
 - Lock hash `ddf15468b0a4151094f1dfab87f912f22f2365eb55f9bf9e1eb50fab8c58fb12`
 
 ## 1.1.1 candidate
