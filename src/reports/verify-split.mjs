@@ -68,12 +68,8 @@ export function verifySplit(options) {
         maxLines +
         " lines.",
     );
-  const outputs = identifyOutputs(
-    repo,
-    commit,
-    path,
-    options.destinations ?? [],
-  );
+  const named = options.destinations ?? [];
+  const outputs = identifyOutputs(repo, commit, path, named);
   const sources = readSources(repo, [original, ...outputs]);
   const count = () => physicalLines(sources.next().value.text);
   const lines = count();
@@ -98,6 +94,7 @@ export function verifySplit(options) {
     commit,
     original: { path, lines },
     targetBelow,
+    destinationsNamed: named.length,
     destinations,
     passed: destinations.every((row) => row.passed),
   };
@@ -111,6 +108,9 @@ export function renderSplit(report) {
       " physical lines at " +
       report.commit +
       ".",
+    report.destinationsNamed === 0
+      ? "Only the original file was checked. If code moved, add --destination for each file that received it."
+      : "Check the diff for any other files that received code.",
     ...report.destinations.map((row) => JSON.stringify(row)),
   ].join("\n");
 }

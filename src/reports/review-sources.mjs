@@ -95,9 +95,10 @@ function reviewScope({ checks }, { all, entries, target, testsOnly }) {
 function incompleteReason(item) {
   if (item.reason === "oversized-blob")
     return `Source exceeds the ${blobLimit} read limit at `;
-  return item.check === "test-structure"
-    ? "Cannot parse test source "
-    : "Cannot measure complexity for ";
+  if (item.check === "test-structure") return "Cannot parse test source ";
+  if (item.check === "file-size") return "Cannot measure file size for ";
+  if (item.check === "complexity") return "Cannot measure complexity for ";
+  return "Missing measurement for ";
 }
 
 // Bound the headline by failure type. A single oversized blob can leave

@@ -104,6 +104,8 @@ Replace `TRIGGER_SHA` with the saved commit ID. The command reads that exact com
 
 The trigger must be in scope for the file-size check. Explicitly named destinations count even if the routine scan excludes them, such as a shared fixture. Each path must point to a committed regular file. An error names the affected path and whether the check failed on the base revision or HEAD. The original path counts automatically when it still exists. A removed original requires a named replacement. The command checks only those paths, so review the diff for missing destinations. Use repository-relative paths and `--destination=-file.ts` for names starting with a dash.
 
+For an in-place refactor, omit `--destination`. The text report then says that only the original was checked. In JSON, `destinationsNamed` counts explicit paths. A value of 0 means the command checked only the original. An original that still exists appears in `destinations` and never contributes to `destinationsNamed`.
+
 Exit 0 means each checked file has fewer than 800 physical lines. Exit 1 means at least one is still too large. Exit 2 means the verification could not run, for example because the original did not meet the 1,000-line trigger or a destination is missing. For a custom cap, the command reports the configured cap and exits 2. Follow the consumer's own guidance. Run the normal quality check as well to cover stricter limits and other checks.
 
 ## Test refactor candidates

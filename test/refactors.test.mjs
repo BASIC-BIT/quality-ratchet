@@ -5,7 +5,7 @@ import { skillPath } from "../src/refactor-guidance.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderRefactors } from "../src/reports/refactors.mjs";
-import { verifySplit } from "../src/reports/verify-split.mjs";
+import { renderSplit, verifySplit } from "../src/reports/verify-split.mjs";
 import { parseArgs } from "../src/cli.mjs";
 import {
   commit,
@@ -415,6 +415,8 @@ test("the original and all declared destinations must finish below 800 even if t
     assert.equal(failed.commit, head);
     assert.deepEqual(failed.original, { path: "src/report.ts", lines: 1000 });
     assert.equal(failed.targetBelow, 800);
+    assert.equal(failed.destinationsNamed, 2);
+    assert.doesNotMatch(renderSplit(failed), /Only the original/u);
     assert.deepEqual(failed.destinations, [
       { path: "src/report.ts", lines: 999, passed: false },
       { path: "src/window.ts", lines: 800, passed: false },
@@ -444,7 +446,10 @@ test("a removed original needs an explicit, present replacement", () =>
     assert.equal(verify(repo, base, renamed).passed, false);
     write(repo, renamed, "\n");
     commit(repo);
-    assert.equal(verify(repo, base, renamed).passed, true);
+    const replacement = verify(repo, base, renamed);
+    assert.equal(replacement.passed, true);
+    assert.equal(replacement.destinationsNamed, 1);
+    assert.doesNotMatch(renderSplit(replacement), /Only the original/u);
     for (const [path, error] of [
       ["gone.ts", /committed regular file at HEAD.*"gone\.ts"/u],
       ["old\nname.ts", /HEAD.*"old\\nname\.ts"/u],
@@ -515,6 +520,13 @@ test("explicit fixtures count toward a split even when excluded from routine che
       () => verifySplit({ repo, base, path }),
       /outside the enabled file-size scope/u,
     );
+    const originalOnly = split(repo, base);
+    assert.equal(originalOnly.status, 0);
+    assert.equal(originalOnly.destinationsNamed, 0);
+    assert.match(
+      renderSplit(originalOnly),
+      /Only the original.*--destination/u,
+    );
     assert.deepEqual(verify(repo, base, path).destinations.at(-1), {
       path,
       lines: 800,
@@ -544,6 +556,12 @@ test("both renderers distinguish empty and incomplete coverage lists", async () 
     assert.match(text, /Cannot parse test source/u);
     assert.ok(text.includes(JSON.stringify(missing)));
     assert.doesNotMatch(text, /undefined/u);
+    const size = render({
+      ...report,
+      unparsed: [{ ...missing, check: "file-size" }],
+    });
+    assert.match(size, /Cannot measure file size for/u);
+    assert.doesNotMatch(size, /Cannot measure complexity/u);
   }
 });
 
