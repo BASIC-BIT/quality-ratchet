@@ -1,6 +1,10 @@
 # Version 1.2.0
 
-Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` and the qualified release candidate in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
+[Release check 49730098378](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/49730098378) qualified `65e5b84398679f9bdca016507d063be66438083a` (tree `fa792d31b440819287beb29d304ffbc3a10b2a8b`). GitHub records `99c915a47705779010b95e4f2597978be34251bc` as the workflow source on `main`. Each of the five jobs checked out the `candidate` input and printed `65e5b84398679f9bdca016507d063be66438083a` from `git rev-parse HEAD`.
+
+All 320 tests and the release template validation passed on Ubuntu and Windows with Node 24.22.1 and 24.24.0. The Linux production package smoke test passed with Node 24.22.1. All five manifests matched the hashes below. This run verifies the candidate. Confirm the published tag separately before adoption.
+
+Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `c056ec696fc8cf6896b7b2f43afe5fc7065d2de5` and qualified commit `65e5b84398679f9bdca016507d063be66438083a` in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
 
 This minor release adds three opt-in commands and a [refactoring guide](../.agents/skills/quality-refactor/SKILL.md). Check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for publication, the qualified commit and the Release check run. Pin that commit in both the action and the local checkout.
 

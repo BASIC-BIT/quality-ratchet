@@ -1,6 +1,6 @@
 # Adopt 1.2.0
 
-Verify the [v1.2.0 release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) and its qualification run before updating a consumer. If the release is unavailable, keep the current pin. Check that `git rev-parse 'refs/tags/v1.2.0^{commit}'` in a fresh tool clone matches the qualified SHA on the release page. Use that full SHA wherever this guide or the [workflow example](../examples/code-quality.yml) refers to the release.
+Verify the [v1.2.0 release](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) and its qualification run before updating a consumer. If the release is unavailable, keep the current pin. Check that `git rev-parse 'refs/tags/v1.2.0^{commit}'` in a fresh tool clone matches `65e5b84398679f9bdca016507d063be66438083a` and the qualified SHA on the release page. Use that full SHA wherever this guide or the [workflow example](../examples/code-quality.yml) refers to the release.
 
 1. Update the action SHA and its `# v1.2.0` comment, the [local checker](local-use.md#installation-and-diagnostic-details) and any recorded manifest hashes together. The example inside a release archive can reference an earlier commit with identical runtime files. Replace that reference with the verified release commit.
 2. Install the tool with Node 24.22.1 or newer within Node 24 and [Git 2.32 or newer](local-use.md). Keep lifecycle scripts disabled and optional dependencies enabled. Compare `tool-manifest --json` with the [expected hashes](releases.md#version-120).
