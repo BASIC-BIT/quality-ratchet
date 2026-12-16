@@ -164,7 +164,22 @@ export function gitBlobPrefix(repo, object, limit) {
   }
 }
 
+// Older Git silently ignores GIT_CONFIG_GLOBAL. Check before the first repository read.
+function requireGitIsolation(repo) {
+  const version = git(repo, ["--version"]).trim();
+  const match = /^git version (\d+)\.(\d+)(?:\.|\s|$)/u.exec(version);
+  if (
+    !match ||
+    Number(match[1]) < 2 ||
+    (Number(match[1]) === 2 && Number(match[2]) < 32)
+  )
+    throw new SetupError(
+      "Use Git 2.32 or newer for GIT_CONFIG_GLOBAL isolation. Check git --version.",
+    );
+}
+
 export function assertRepository(repo) {
+  requireGitIsolation(repo);
   const actual = git(repo, ["rev-parse", "--show-toplevel"]).trim();
   const root = realpathSync.native(actual);
   if (root !== realpathSync.native(repo))

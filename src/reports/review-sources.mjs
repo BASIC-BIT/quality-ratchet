@@ -1,11 +1,9 @@
 import { effectiveCheck, matchesScope } from "../config/resolve.mjs";
 import { loadPolicySelection } from "../git/comparison.mjs";
-import { gitOutputLimit, resolveCommit, SetupError } from "../git/commands.mjs";
+import { resolveCommit, SetupError } from "../git/commands.mjs";
 import { assertRepository, sourcePath, treeEntries } from "../git/paths.mjs";
-import { readGitBlobs } from "../git/blobs.mjs";
+import { blobLimit, readSourceBlobs } from "../git/blobs.mjs";
 import { comparePaths, isTestSourcePath } from "./scope.mjs";
-
-const blobLimit = `${gitOutputLimit / (1024 * 1024)} MiB`;
 
 function selected(policy, gate, path) {
   if (!matchesScope(policy, gate, path)) return null;
@@ -24,24 +22,6 @@ function planFile(policy, entry, testsOnly) {
   return { path, hash, structural, size, complexity };
 }
 
-function sourceText(blobs, { path, hash }) {
-  try {
-    const { value } = blobs.next();
-    return value === null ? null : value.toString("utf8");
-  } catch (cause) {
-    if (!(cause instanceof SetupError)) throw cause;
-    // The reader may fail on a whole batch. Name its start without blaming a specific file.
-    throw new SetupError(
-      "Unable to read committed sources starting at " +
-        JSON.stringify(path) +
-        " (blob " +
-        hash +
-        ").",
-      { cause },
-    );
-  }
-}
-
 function recordOversized(entry, focus, unparsed) {
   const { path } = entry;
   const skip = (check) =>
@@ -53,18 +33,12 @@ function recordOversized(entry, focus, unparsed) {
 }
 
 export function* readSources(repo, entries, { focus, unparsed } = {}) {
-  const blobs = readGitBlobs(
-    repo,
-    entries.map((entry) => entry.hash),
-  );
-  for (const entry of entries) {
-    const text = sourceText(blobs, entry);
-    if (text !== null) yield { ...entry, text };
-    else if (unparsed) recordOversized(entry, focus, unparsed);
-    else
-      throw new SetupError(
-        `Committed source ${JSON.stringify(entry.path)} exceeds the ${blobLimit} read limit.`,
-      );
+  const sources = readSourceBlobs(repo, entries, {
+    allowOversized: Boolean(unparsed),
+  });
+  for (const { entry, bytes } of sources) {
+    if (bytes === null) recordOversized(entry, focus, unparsed);
+    else yield { ...entry, text: bytes.toString("utf8") };
   }
 }
 

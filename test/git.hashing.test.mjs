@@ -5,8 +5,60 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
-import { git, withRepo, write } from "./helpers/repo.mjs";
-import { writeSnapshotTree } from "../src/git/snapshot.mjs";
+import { commit, git, withRepo, write } from "./helpers/repo.mjs";
+import { withSourceSnapshot, writeSnapshotTree } from "../src/git/snapshot.mjs";
+import { treeComparison } from "../src/git/comparison.mjs";
+import { resolvePolicy } from "../src/config/resolve.mjs";
+
+test("strict snapshots batch committed reads and preserve both trees' bytes", (t) =>
+  withRepo(async (repo) => {
+    const paths = Array.from({ length: 16 }, (_, i) => `src/${i} case.ts`);
+    const bytes = (i) => Buffer.from([0, i, 13, 10, 255]);
+    paths.forEach((path, i) => write(repo, path, bytes(i)));
+    const baselineSha = commit(repo);
+    write(repo, paths[0], Buffer.alloc(0));
+    write(repo, "build/excluded.ts", "excluded");
+    const headSha = commit(repo);
+    write(repo, paths[1], "uncommitted");
+    const comparison = treeComparison({
+      repo,
+      baselineSha,
+      headSha,
+      baseRef: "HEAD~1",
+      treeSha: git(repo, "rev-parse", "HEAD^{tree}"),
+    });
+    const command = t.mock.method(childProcess, "execFileSync");
+    syncBuiltinESMExports();
+    try {
+      await withSourceSnapshot(
+        { comparison, policy: resolvePolicy() },
+        (snapshot) => {
+          for (const [i, path] of paths.entries()) {
+            assert.deepEqual(readFileSync(join(snapshot.base, path)), bytes(i));
+            assert.deepEqual(
+              readFileSync(join(snapshot.current, path)),
+              i ? bytes(i) : Buffer.alloc(0),
+            );
+          }
+          assert.equal(
+            existsSync(join(snapshot.current, "build/excluded.ts")),
+            false,
+          );
+        },
+      );
+      const reads = command.mock.calls.filter(
+        ({ arguments: [program, args] }) =>
+          program === "git" && args.includes("cat-file"),
+      );
+      assert.ok(
+        reads.length < paths.length,
+        `${reads.length} Git blob reads for two small trees`,
+      );
+    } finally {
+      command.mock.restore();
+      syncBuiltinESMExports();
+    }
+  }));
 
 function measuredTree(t, repo, source, paths, normalize) {
   const exec = childProcess.execFileSync;

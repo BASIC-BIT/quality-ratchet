@@ -1,10 +1,30 @@
-## Unreleased refactor workflow
+# Version 1.2.0
 
-The source branch adds `report-refactors`, `report-test-refactors`, `verify-split`, and local and hosted refactor guidance. The reports read committed Git blobs in batches. The [1.1.1 candidate](#111-candidate) predates these changes. Use a reviewed checkout containing the commands for [local analysis](local-use.md#refactor-inventory).
+[Release check 49733975960](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/49733975960) qualified `394db0993b260c864603507c87fad991512d2d63` (tree `ec77578da716a991e675af0e80eff8fdc54e4176`). GitHub records `99c915a47705779010b95e4f2597978be34251bc` as the workflow source on `main`. Each of the five jobs checked out the `candidate` input and printed `394db0993b260c864603507c87fad991512d2d63` from `git rev-parse HEAD`.
 
-Package metadata still reports 1.1.1 during development. Identify the actual source by commit and compare `tool-manifest --json` with the qualified assets. Version selection and qualification for this work remain separate release steps. Existing release pins keep their original behavior.
+All 321 tests and the release template validation passed on Ubuntu and Windows with Node 24.22.1 and 24.24.0. The Linux production package smoke test passed with Node 24.22.1. All five manifests matched the hashes below. This run verifies the candidate. Confirm the published tag separately before adoption.
 
-The lockfile deliberately updates the shared `semver` dependency from 7.8.5 to 7.8.6 within both existing ranges. This changes the manifest’s `lockHash`. Use the new lockfile when qualifying this source.
+Integrate the v1.2.0 release PR with a merge commit. Preserve both source commit `6b993fadb5aed0d20f517ba932ccebe30e5c4011` and qualified commit `394db0993b260c864603507c87fad991512d2d63` in the history of `main`. Squashing or rebasing would change the commits. Verify both before tagging.
+
+The minimum Git version is 2.32. Earlier instructions incorrectly listed Git 2.11. Version 1.1.x already relied on `GIT_CONFIG_GLOBAL`, which older Git versions silently ignore. Version 1.2.0 checks `git --version` during repository setup and exits 2 if the version is too old or unrecognized. Upgrade Git before running the checker.
+
+This minor release adds three opt-in commands and a [refactoring guide](../.agents/skills/quality-refactor/SKILL.md). Check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for publication, the qualified commit and the Release check run. Pin that commit in both the action and the local checkout.
+
+- [`report-refactors`](local-use.md#refactor-inventory) lists oversized files, complex functions and repeated test structures in a committed revision. Check coverage and any unparsed files before treating an empty result as clean.
+- [`report-test-refactors`](local-use.md#test-refactor-candidates) finds repeated fixture shapes and similar test bodies. Review the cases for shared behavior before extracting a helper or parameterizing tests.
+- [`verify-split`](local-use.md#verify-a-file-split) checks the original and named destinations against a target below 800 lines for a 1,000-line trigger. Provide every destination. The ordinary strict check keeps its existing thresholds.
+
+Relevant local and hosted findings now point to the guide. Strict snapshots and refactor reports read committed Git blobs in batches. Strict checks stop on an oversized source and identify its path. Local snapshot writes also run in batches. Scanner versions, policy defaults and schema, action inputs and outputs, strict report format, exception handling and exit codes stay unchanged. The lockfile updates the transitive `semver` dependency from 7.8.5 to 7.8.6.
+
+The archived workflow example uses source commit `6b993fadb5aed0d20f517ba932ccebe30e5c4011` because a commit cannot contain its own SHA. It has the same runtime files as the release candidate.
+
+The final documentation commit in [PR #21](https://github.com/BASIC-BIT/quality-ratchet/pull/21/commits) follows the qualified commit. It changes only `docs/releases.md`, `docs/adoption.md`, `docs/local-use.md` and `examples/code-quality.yml` to record qualification and pin the setup examples. Its runtime files, tests and manifests match the qualified tree. After integration, tag `394db0993b260c864603507c87fad991512d2d63`. After publication, check the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.2.0) for the final documentation and merge commits.
+
+For [consumer adoption](adoption.md), verify the release SHA and the following `tool-manifest --json` values.
+
+- Version `1.2.0`
+- Asset hash `7e06a9536728260479484fe06beb22225fd057c5605d4e2ca54a62af6f8e97bf`
+- Lock hash `ddf15468b0a4151094f1dfab87f912f22f2365eb55f9bf9e1eb50fab8c58fb12`
 
 ## 1.1.1 candidate
 
@@ -12,11 +32,7 @@ Image-heavy changes can exceed Git's 64 MiB captured-output buffer before source
 
 Temporary disk usage grows with the patch. Scratch files are removed after successful preparation and Git failures. Regression coverage includes a 66 MiB newline-free binary change alongside real source edits, hostile attributes and rename metadata.
 
-Initial hosted CI and release qualification passed, but review found a file-header boundary bug. That candidate is superseded. Corrected candidate `394f47ae323e18291ba5a3136e2e28c0e5b035fb` passed fresh source CI, review and [release qualification](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/42024972930). Publication remains separate. The updated workflow example is a qualification candidate, not an activation instruction. Use the [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/latest) to verify publication, its qualified source and immutable tag. The candidate record below describes preparation and does not itself establish publication.
-
-Integrate this PR with a merge commit, preserving the source candidate referenced by the example in main history. Do not squash or rebase it.
-
-[Candidate identity](#111-candidate-evidence) is recorded below. Publication and consumer adoption remain separate actions.
+[Release check 42024972930](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/42024972930) qualified the corrected commit `394f47ae323e18291ba5a3136e2e28c0e5b035fb`. [v1.1.1](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.1) was published on 2026-11-05 at 12:55:13 UTC (GitHub release `435202246`, draft `false`, prerelease `false`). Its annotated tag `0ce5eb0123661d64f3e7ed737aa73ce16f9199dd` resolves to that qualified commit. The [candidate history](#111-candidate-evidence) records the earlier file-header fix and qualification.
 
 # Release 1.1.0
 
@@ -34,9 +50,9 @@ R's immutable archive pins versioned source `39ff1c1920c188264c5ca0a8d45df4a04af
 
 R reached `main` through merge commit `330f27a270c772e585dfc278ec2d197c8f2a5b57`, which preserves the identity anchor in `main`'s history as integration required: both the workflow example and the local setup referenced that anchor by full SHA, and a squash or rebase integration would have left those pins addressing a commit outside `main`'s history without reporting any error. R's tree differs from the anchor's `d192c08bde8fb9600d3c5b9efdfa340445330eb4` because R adds documentation only; the runtime assets are identical.
 
-Version 1.1.0 is [published](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.0) at R, release ID 434372332, published at `2026-11-04T19:45:14Z`, neither draft nor prerelease, and the latest release at publication. Immutable tag `v1.1.0` resolves to R; verify that before adopting this version. This repository's tags are exactly v1.0.0, v1.0.1, v1.0.2 and v1.1.0: no existing release tag moved, and no mutable major-version tag exists.
+[Version 1.1.0](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.0) was published at R on `2026-11-04T19:45:14Z` as release 434372332. The tag was the fourth immutable version tag. Publication left earlier tags in place.
 
-The workflow example now carries the unpublished 1.1.1 candidate; [local setup](local-use.md#installation-and-diagnostic-details) still pins R as v1.1.0; later documentation commits do not alter R, its archive or its runtime assets. Consumers must adopt that same full SHA explicitly in both their hosted action and local checker; release publication alone does not update either. Shared-tool qualification and publication do not establish consumer acceptance. The 1.0.2 and earlier evidence below remains historical and applies only to its recorded source. Consumer rollout status remains in its dated record rather than being inferred from shared-tool CI.
+These qualification results cover R. See [adoption](adoption.md) for the current version and verify each consumer separately. The 1.0.2 and earlier evidence below applies only to its recorded source.
 
 ## Merge-base comparison and staleness
 

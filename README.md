@@ -2,17 +2,13 @@
 
 Check new or growing duplication, function complexity and file size against Git history. Each repository owns one JSON policy. Existing debt may remain or shrink.
 
-The [release page](https://github.com/BASIC-BIT/quality-ratchet/releases/latest) records the latest published release. Version 1.1.0 introduced the following hosted behavior. The hosted scan compares the pull-request head against the merge base of that head and the target branch instead of the target tip, so an unrelated merge into the target branch no longer discards a finished verdict, and a target-branch policy the branch has not taken is reported as an advisory warning rather than blocking. Action inputs, action outputs and the `outcome` values are unchanged; hosted evidence moves to `schemaVersion` 2. Scanner versions, policy defaults, scopes, thresholds, the policy JSON schema and exception behavior are unchanged. See [release notes](docs/releases.md) for its qualification and publication evidence.
-
-[Release check 41897737237](https://github.com/BASIC-BIT/quality-ratchet/actions/runs/41897737237) qualified commit `a0dfcca184fd83f0a23762f29353c7772c17906f`. All four Ubuntu/Windows lanes resolved it and passed 276 tests each with zero failures or skips, executed release-mode validation, and emitted the expected manifests. Linux production package smoke also passed. Version 1.1.0 is [published](https://github.com/BASIC-BIT/quality-ratchet/releases/tag/v1.1.0) at that commit. The [acceptance record](docs/acceptance.md) separates shared-tool qualification from consumer acceptance.
-
-The [workflow example](examples/code-quality.yml) currently pins the [1.1.1 source candidate](docs/releases.md#111-candidate) for qualification. The [local setup](docs/local-use.md#installation-and-diagnostic-details) retains published v1.1.0. Qualify and publish the candidate, then verify its tag before consumer activation. Follow [adoption](docs/adoption.md) before changing consumer pins.
+The [v1.2.0 release notes](docs/releases.md#version-120) explain the new review tools. Check the [published release](https://github.com/BASIC-BIT/quality-ratchet/releases/latest) before upgrading. Use its full commit SHA for both the [hosted action](examples/code-quality.yml) and [local checker](docs/local-use.md#installation-and-diagnostic-details). See [adoption](docs/adoption.md) for verification and rollback.
 
 Use the [refactor inventory](docs/local-use.md#refactor-inventory) to find oversized files, complex functions and repeated test structures on a committed revision. The [quality-refactor skill](.agents/skills/quality-refactor/SKILL.md) guides a focused refactor. Use [`verify-split`](docs/local-use.md#verify-a-file-split) to check that a 1,000-line file and its named destinations each finish below 800 lines.
 
 ## Start locally
 
-Use Node 24.22.1 or a newer Node 24 release. Version 1.1.1 also requires Git 2.11 or newer for `git diff --output`. In a separate tool checkout:
+Use Node 24.22.1 or a newer Node 24 release and [Git 2.32 or newer](docs/local-use.md). Run these commands from a separate tool checkout.
 
 ```sh
 npm ci --ignore-scripts

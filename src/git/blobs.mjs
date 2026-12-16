@@ -82,3 +82,42 @@ export function* readGitBlobs(repo, hashes) {
   }
   if (batch.length) yield* readBatch(repo, batch);
 }
+
+export const blobLimit = `${gitOutputLimit / (1024 * 1024)} MiB`;
+
+function nextBlob(blobs, { path, hash }) {
+  try {
+    return blobs.next().value;
+  } catch (cause) {
+    if (!(cause instanceof SetupError)) throw cause;
+    // The reader may fail on a whole batch. Name its start without blaming a specific file.
+    throw new SetupError(
+      "Unable to read committed sources starting at " +
+        JSON.stringify(path) +
+        " (blob " +
+        hash +
+        ").",
+      { cause },
+    );
+  }
+}
+
+// Only diagnostic inventories can report a partial result and proceed past a large source.
+export function* readSourceBlobs(
+  repo,
+  entries,
+  { allowOversized = false } = {},
+) {
+  const blobs = readGitBlobs(
+    repo,
+    entries.map((entry) => entry.hash),
+  );
+  for (const entry of entries) {
+    const bytes = nextBlob(blobs, entry);
+    if (bytes === null && !allowOversized)
+      throw new SetupError(
+        `Committed source ${JSON.stringify(entry.path)} exceeds the ${blobLimit} read limit.`,
+      );
+    yield { entry, bytes };
+  }
+}

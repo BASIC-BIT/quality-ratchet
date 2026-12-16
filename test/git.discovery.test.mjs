@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { withRepo, write, commit, git } from "./helpers/repo.mjs";
 import { resolveComparison } from "../src/git/comparison.mjs";
@@ -9,6 +11,46 @@ import { listEligiblePaths } from "../src/git/paths.mjs";
 import { withSourceSnapshot, workingIdentity } from "../src/git/snapshot.mjs";
 import { scanDuplication } from "../src/duplication/scanner.mjs";
 import { toolRoot, body } from "./helpers/duplication.mjs";
+import { assertRepository } from "../src/git/commands.mjs";
+
+test("repository setup checks Git isolation support before reading the checkout", (t) =>
+  withRepo((repo) => {
+    const exec = childProcess.execFileSync;
+    let version;
+    const probe = t.mock.method(
+      childProcess,
+      "execFileSync",
+      (file, args, options) => {
+        if (file === "git" && args.at(-1) === "--version")
+          return version + "\n";
+        return exec(file, args, options);
+      },
+    );
+    syncBuiltinESMExports();
+    try {
+      for (const output of ["git version 2.31.9", "git version unknown"]) {
+        version = output;
+        assert.throws(() => assertRepository(repo), {
+          name: "SetupError",
+          exitCode: 2,
+          message: /Git 2\.32.*GIT_CONFIG_GLOBAL/u,
+        });
+      }
+      assert.equal(probe.mock.callCount(), 2);
+      for (const output of [
+        "2.32.0",
+        "2.56.0.windows.4",
+        "2.50.1 (Apple Git-155)",
+        "3.0.0",
+      ]) {
+        version = "git version " + output;
+        assert.equal(assertRepository(repo), realpathSync.native(repo));
+      }
+    } finally {
+      probe.mock.restore();
+      syncBuiltinESMExports();
+    }
+  }));
 
 test("large excluded and unrouted blobs cannot break discovery, snapshots or freshness", async () =>
   withRepo(async (repo) => {

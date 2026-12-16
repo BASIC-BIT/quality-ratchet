@@ -1,4 +1,4 @@
-# v1.1.1 candidate for qualification only. Publish and verify its tag before activation.
+# Verify v1.2.0 is published at the pinned commit before adoption.
 # See docs/releases.md and docs/adoption.md before enabling enforcement.
 name: Code quality
 on:
@@ -30,7 +30,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: BASIC-BIT/quality-ratchet@ecd923b730aae0857733a38e25589ca70699bc39 # v1.1.1
+      - uses: BASIC-BIT/quality-ratchet@394db0993b260c864603507c87fad991512d2d63 # v1.2.0
         with:
           github-token: ${{ github.token }}
           repository-path: ${{ github.workspace }}
